@@ -133,8 +133,10 @@ struct RecorderModelOrderingTests {
         #expect(harness.finished.isEmpty)
     }
 
-    /// Only an empty file is the recorder's to remove. Anything with content in it is kept, whatever went wrong.
-    @Test func aFailedStartKeepsAFileThatHasContent() async throws {
+    /// Only an empty file is the recorder's to remove. A start that failed after its file got audio, as when the engine
+    /// gave it up late, keeps the file, shows the message, and tells the app about the file once, like any other
+    /// recording that ended with something wrong.
+    @Test func startFailureStillReportsAFileWithAudio() async throws {
         let engine = ScriptedEngine()
         engine.bytesWrittenOnStart = 16
         engine.startError = .couldNotStart
@@ -145,6 +147,26 @@ struct RecorderModelOrderingTests {
 
         let url = try #require(engine.starts.last?.url)
         #expect(try Data(contentsOf: url).count == 16)
+        #expect(harness.finished == [url])
+        #expect(harness.model.errorMessage == "Couldn't start recording.")
+        #expect(harness.model.status == .idle)
+        #expect(harness.model.currentFileName == nil)
+        #expect(!harness.ticker.isRunning)
+    }
+
+    /// A start that failed with no file at all has nothing to report and nothing to remove.
+    @Test func startFailureWithNoFileReportsNothing() async throws {
+        let engine = ScriptedEngine()
+        engine.bytesWrittenOnStart = nil
+        engine.startError = .couldNotStart
+        let harness = try Harness(engine: engine)
+        defer { harness.tearDown() }
+
+        await harness.model.start()
+
+        #expect(harness.finished.isEmpty)
+        #expect(harness.model.errorMessage == "Couldn't start recording.")
+        #expect(harness.model.status == .idle)
     }
 
     @Test func aRecordingThatLeftNothingIsNotReportedAndNothingIsLeftBehind() async throws {

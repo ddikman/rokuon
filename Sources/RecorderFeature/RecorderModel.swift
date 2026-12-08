@@ -74,8 +74,8 @@ public final class RecorderModel {
 
     /// Called just before the engine starts, so the app can pause playback.
     @ObservationIgnored public var onWillStart: (() -> Void)?
-    /// Called with the file whenever a recording ends and a file with content is there: after a stop, a failed stop
-    /// or a capture that ended by itself.
+    /// Called with the file whenever a recording ends and a file with content is there: after a stop, a failed stop,
+    /// a start that failed once the file had audio, or a capture that ended by itself.
     @ObservationIgnored public var onFinished: ((URL) -> Void)?
 
     @ObservationIgnored private let engine: any RecordingEngine
@@ -230,12 +230,10 @@ public final class RecorderModel {
         do {
             try await engine.start(deviceID: effectiveDeviceID, format: format, to: url)
         } catch {
-            if let interruption = takeInterruptionDuringStart() {
-                endRecording(reporting: interruption)
-                return
-            }
-            removeFileIfEmpty(at: url)
-            failToStart(with: Self.recordingError(from: error, otherwise: .couldNotStart))
+            // The engine may have got audio into the file before it failed, so this ends like any other recording that
+            // went wrong: a file with content is kept and reported, and one without is removed.
+            let reason = takeInterruptionDuringStart() ?? Self.recordingError(from: error, otherwise: .couldNotStart)
+            endRecording(reporting: reason)
             return
         }
         if let interruption = takeInterruptionDuringStart() {
