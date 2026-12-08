@@ -10,8 +10,11 @@ import RokuonCore
 @Observable
 public final class PlayerModel {
     public nonisolated enum Status: Equatable, Sendable {
+        /// Nothing is loaded.
         case idle
+        /// A file plays.
         case playing
+        /// A file is loaded and waits where it was left.
         case paused
     }
 
@@ -132,8 +135,8 @@ public final class PlayerModel {
         currentTime = engine.currentTime
     }
 
-    /// Moves to a point in the file, 0 for the start and 1 for the end. Anything outside that range goes to the nearest
-    /// end, and a fraction that is not a finite number goes to the start.
+    /// Moves to a point in the file, 0 for the start and 1 for the end. A fraction below 0 goes to the start and one
+    /// above 1 to the end. One that is not a finite number, infinities included, goes to the start.
     public func seek(toFraction fraction: Double) {
         guard isActive else { return }
         let clamped = fraction.isFinite ? min(max(fraction, 0), 1) : 0
@@ -145,8 +148,8 @@ public final class PlayerModel {
         errorMessage = nil
     }
 
-    /// Shows `message` until it is dismissed or the next file plays. The one place the message is set, shared by a file
-    /// that cannot be played and the previews.
+    /// Shows `message` until it is dismissed or the next file plays. A file that cannot be played ends up here, and so
+    /// do the previews, which have no other way to put a message up.
     func showError(_ message: String) {
         errorMessage = message
     }
