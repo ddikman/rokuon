@@ -44,13 +44,15 @@ nonisolated final class ChunkReader {
             return
         }
 
+        // Neither of these can be provoked with a real file: Core Audio makes a converter between every pair of formats
+        // the engine writes. They are a conversion that failed, not a file with too many channels.
         guard let converter = AVAudioConverter(from: inputFormat, to: outputFormat) else {
-            throw ConversionError.unsupportedLayout(sourceName)
+            throw ConversionError.conversionFailed(sourceName)
         }
         let ratio = outputFormat.sampleRate / inputFormat.sampleRate
         let capacity = AVAudioFrameCount((Double(Self.chunkFrames) * ratio).rounded(.up)) + 64
         guard let buffer = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else {
-            throw ConversionError.unsupportedLayout(sourceName)
+            throw ConversionError.conversionFailed(sourceName)
         }
         resampling = Resampling(converter: converter, buffer: buffer)
     }
@@ -88,7 +90,7 @@ nonisolated final class ChunkReader {
             logger.error(
                 "Couldn't convert \(self.sourceName): \(String(describing: conversionError), privacy: .public)"
             )
-            throw ConversionError.unsupportedLayout(sourceName)
+            throw ConversionError.conversionFailed(sourceName)
         case .endOfStream:
             finished = true
         case .haveData, .inputRanDry:
@@ -99,8 +101,10 @@ nonisolated final class ChunkReader {
         return resampling.buffer.frameLength > 0 ? resampling.buffer : nil
     }
 
-    /// Reads up to a chunk into `readBuffer`. `false` at the end of the file, which is never read past: newer systems
-    /// throw when asked for frames that are not there.
+    /// Reads up to a chunk into `readBuffer`. `false` at the end of the file, which is never read past: the length the
+    /// file declares is where the audio is taken to end. A read that throws makes the source unreadable, however much
+    /// of it came through. A file that stops short of its declared length does exactly that: it reads up to where it
+    /// stops and then throws, and the conversion fails rather than ending early with what there was.
     private func readChunk() throws -> Bool {
         let remaining = input.length - input.framePosition
         guard remaining > 0 else { return false }
@@ -108,15 +112,9 @@ nonisolated final class ChunkReader {
         do {
             try input.read(into: readBuffer, frameCount: count)
         } catch {
-            if Self.isEndOfFile(error) { return false }
             logger.error("Couldn't read \(self.sourceName): \(String(describing: error), privacy: .public)")
             throw ConversionError.unreadableSource(sourceName)
         }
         return readBuffer.frameLength > 0
-    }
-
-    private static func isEndOfFile(_ error: Error) -> Bool {
-        let nsError = error as NSError
-        return nsError.domain == NSOSStatusErrorDomain && nsError.code == Int(kAudioFileEndOfFileError)
     }
 }

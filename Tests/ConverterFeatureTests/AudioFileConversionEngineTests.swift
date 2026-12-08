@@ -526,6 +526,26 @@ struct AudioFileConversionEngineTests {
         #expect(try Data(contentsOf: fake) == Data("This is a text file, not audio.\n".utf8))
     }
 
+    /// A file that stops short of the length it declares opens, reads for a while, and then throws. That is a source
+    /// that cannot be read, however much of it came through: the call fails as one, and what had been written of the
+    /// new file is removed. The first chunk reads fine here, so the output exists when the second one breaks.
+    @Test func aCutOffSourceFailsAndLeavesNothing() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let whole = try Data(contentsOf: Fixture.mp3)
+        let cutOff = directory.url.appendingPathComponent("cut.mp3")
+        try whole.prefix(whole.count * 9 / 10).write(to: cutOff)
+        let destination = directory.url.appendingPathComponent("out.wav")
+        let log = ProgressLog()
+
+        await #expect(throws: ConversionError.unreadableSource("cut.mp3")) {
+            try await AudioFileConversionEngine()
+                .convert(cutOff, to: .wav, destination: destination, progress: { log.record($0) })
+        }
+        #expect(!log.values.isEmpty, "The source should have broken after its first chunk was written.")
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+    }
+
     /// A failure after the name has been claimed removes the claimed file again. AAC cannot be put in a WAV file, so
     /// Core Audio refuses to create the output only after the engine has claimed the name.
     @Test func aFailureAfterClaimingTheNameRemovesTheClaimedFile() async throws {
