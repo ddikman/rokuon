@@ -2,8 +2,8 @@
 // Without a Local.xcconfig, builds are ad-hoc signed (see Base.xcconfig).
 //
 // Style and identity must match: `Developer ID Application` needs CODE_SIGN_STYLE = Manual, while
-// `Apple Development` pairs with CODE_SIGN_STYLE = Automatic. A mismatch fails the build with
-// "conflicting provisioning settings".
+// `Apple Development` pairs with CODE_SIGN_STYLE = Automatic. The pairing known to fail is CODE_SIGN_STYLE = Automatic
+// with `Developer ID Application`: the build stops with "conflicting provisioning settings".
 
 // Release builds, signed with Developer ID:
 DEVELOPMENT_TEAM = ABCDE12345
