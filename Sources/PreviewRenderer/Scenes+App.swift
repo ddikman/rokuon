@@ -5,8 +5,8 @@ import SwiftUI
 /// window can be made. The traffic lights, the hover and press looks, the menus and the system's open panel are not
 /// drawn by an offscreen window, so they have no scene.
 ///
-/// The playing scenes have a marker that moves, so they never settle: the renderer warns about them and keeps the last
-/// picture, which is the marker at one moment of its bounce. The other scenes hold the track paused, so nothing moves.
+/// A track that is loaded is shown paused, as in the spec's picture: a playing marker moves, and a picture of something
+/// that moves never settles.
 enum AppScenes {
     static var all: [PreviewScene] {
         [

@@ -9,7 +9,7 @@ public extension AppModel {
     nonisolated enum PreviewState: CaseIterable, Sendable {
         /// Nothing listed, nothing playing.
         case empty
-        /// The four rows of spec 4.3, the third one playing.
+        /// The four rows of spec 4.3, the third one loaded and shown paused, as the spec draws it.
         case playing
         /// A recording under way, the third row paused behind it.
         case recording
@@ -23,8 +23,8 @@ public extension AppModel {
     /// opens no file, makes no sound, uses no microphone, writes nothing, and shows nothing in Finder.
     ///
     /// The player and the list do not share a file here, so the row that plays is named by hand. Nothing in a preview
-    /// moves except the marker of a row that is playing: the player's time holds still, the recorder's clock does not run,
-    /// and the conversion shows the one moment.
+    /// moves: a track is held paused, because a playing row's marker moves and a picture of something that moves is never
+    /// the same twice. The recorder's clock does not run, and the conversion shows the one moment.
     static func preview(_ state: PreviewState) -> AppModel {
         let library = LibraryStore.preview(
             state == .empty ? [] : LibraryStore.sampleRows,
@@ -49,10 +49,7 @@ public extension AppModel {
     private static func previewPlayer(for state: PreviewState) -> PlayerModel {
         switch state {
         case .empty, .microphoneDenied: PlayerModel.preview(status: .idle)
-        case .playing: PlayerModel.preview(status: .playing)
-        // A recording and a conversion leave the track paused: a playing row's marker moves, and a picture of something
-        // that moves is never the same twice.
-        case .recording, .converting: PlayerModel.preview(status: .paused)
+        case .playing, .recording, .converting: PlayerModel.preview(status: .paused)
         }
     }
 
