@@ -3,7 +3,7 @@ import Foundation
 import RokuonCore
 import os
 
-private let logger = Logger.rokuon("Player")
+private let logger = Logger.rokuon("PlayerFeature")
 
 /// The live engine: one `AVAudioPlayer` for the loaded file.
 ///

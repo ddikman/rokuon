@@ -8,7 +8,7 @@ import os
 /// cancelled ends with `CancellationError`, and the last progress report of a successful call is exactly 1.
 ///
 /// Every access to its state goes through one lock, so it can be used from any thread.
-public nonisolated final class FakeConversionEngine: ConversionEngine, @unchecked Sendable {
+public nonisolated final class FakeConversionEngine: ConversionEngine, Sendable {
     /// One call to `convert`, as it arrived.
     public nonisolated struct Request: Equatable, Sendable {
         public let source: URL
