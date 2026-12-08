@@ -1,9 +1,11 @@
 import Foundation
 
 /// A `PlaybackEngine` that plays nothing, for tests, previews and `AppFeature`. Every file it loads is as long as the
-/// duration it was made with, and time moves only when told to: `advance(by:)` is its clock.
+/// duration it was made with, and time moves only when told to: `advance(by:)` is its clock, and `simulateFailure()`
+/// is a file that stops being playable.
 public final class FakePlaybackEngine: PlaybackEngine {
     public var onFinish: (() -> Void)?
+    public var onFailure: (() -> Void)?
     /// The files `load` refuses. It throws for each of them, as the real engine does for a file it cannot decode.
     public var failingURLs: Set<URL> = []
     /// The loaded file, `nil` after `unload()` and after a `load` that failed.
@@ -59,5 +61,13 @@ public final class FakePlaybackEngine: PlaybackEngine {
         guard currentTime >= duration else { return }
         isPlaying = false
         onFinish?()
+    }
+
+    /// Stops playback and calls `onFailure`, as a file that cannot be decoded any further does. The engine's own state is
+    /// up to date by then, so a handler may load another file. Does nothing unless the engine is playing.
+    public func simulateFailure() {
+        guard isPlaying else { return }
+        isPlaying = false
+        onFailure?()
     }
 }

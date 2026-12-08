@@ -10,6 +10,7 @@ private let logger = Logger.rokuon("Player")
 /// Loading only reads the file. The audio device is first touched when playback starts.
 public final class AVAudioPlayerEngine: PlaybackEngine {
     public var onFinish: (() -> Void)?
+    public var onFailure: (() -> Void)?
 
     /// The loaded file's player and the delegate that listens to it. Internal rather than private so the tests can make
     /// the delegate's calls by hand, because nothing in a test may start playback.
@@ -19,8 +20,8 @@ public final class AVAudioPlayerEngine: PlaybackEngine {
     /// Which load the delegate's callbacks belong to. `load` and `unload` each start a new one, so a callback that was
     /// already on its way from a file that has gone is recognised and dropped.
     private var generation = 0
-    /// Whether `onFinish` has been called since the file was loaded or last played. The first end of a run counts, and
-    /// a second callback for the same run, such as a failed finish after a decode error, does not.
+    /// Whether `onFinish` or `onFailure` has been called since the file was loaded or last played. The first end of a
+    /// run counts, and a second callback for the same run, such as a failed finish after a decode error, does not.
     private var hasReportedEnd = false
 
     public init() {}
@@ -61,13 +62,9 @@ public final class AVAudioPlayerEngine: PlaybackEngine {
         guard let player else { return }
         hasReportedEnd = false
         if !player.play() {
-            // Nothing plays and no callback will come, so the run ends here, as it does for a failure in the middle of
-            // a file. It ends later, not from inside this call.
+            // `AVAudioPlayer` starts the audio hardware as it plays and says no when that fails. No callback will come,
+            // and the engine does not make one up: the caller sees `isPlaying` stay false.
             logger.error("The player would not start \(player.url?.lastPathComponent ?? "the file")")
-            let generation = generation
-            Task { [weak self] in
-                self?.playerEnded(generation: generation, end: .failed("the player would not start"))
-            }
         }
     }
 
@@ -89,16 +86,20 @@ public final class AVAudioPlayerEngine: PlaybackEngine {
     }
 
     /// The delegate's report, now on the main actor. It ends the run if it belongs to the file that is loaded and the
-    /// run has not ended already. The engine's state is settled before `onFinish` is called, because the handler may
-    /// load another file from inside it.
+    /// run has not ended already. A file that played to its end goes to `onFinish`, and one that stopped short of it
+    /// goes to `onFailure`, never to both. The engine's state is settled before either is called, because the handler
+    /// may load another file from inside it.
     private func playerEnded(generation: Int, end: PlaybackEnd) {
         guard generation == self.generation, !hasReportedEnd else { return }
         hasReportedEnd = true
-        if case .failed(let reason) = end {
+        switch end {
+        case .reachedTheEnd:
+            onFinish?()
+        case .failed(let reason):
             logger.error("Playback stopped before the end of the file: \(reason, privacy: .public)")
             player?.stop()
+            onFailure?()
         }
-        onFinish?()
     }
 }
 
