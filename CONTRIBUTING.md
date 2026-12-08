@@ -45,7 +45,7 @@ Edit `App/project.yml`, run `make project`, and commit the regenerated `App/Roku
 
 ## Signing
 
-Builds are ad-hoc signed by default (`App/Config/Base.xcconfig`). To sign with your own Apple Developer team, copy `App/Config/Local.xcconfig.example` to `App/Config/Local.xcconfig`, which is git-ignored, and fill in your team. The example signs with `Developer ID Application`, which needs `CODE_SIGN_STYLE = Manual`; for development builds use `CODE_SIGN_STYLE = Automatic` with `CODE_SIGN_IDENTITY = Apple Development` instead. Xcode fails the build with "conflicting provisioning settings" for any other pairing. Keep signing settings out of the `settings:` block in `project.yml`: they would override the xcconfig.
+Builds are ad-hoc signed by default (`App/Config/Base.xcconfig`). To sign with your own Apple Developer team, copy `App/Config/Local.xcconfig.example` to `App/Config/Local.xcconfig`, which is git-ignored, and fill in your team. The example signs with `Developer ID Application`, which needs `CODE_SIGN_STYLE = Manual`; for development builds use `CODE_SIGN_STYLE = Automatic` with `CODE_SIGN_IDENTITY = Apple Development` instead. Xcode fails the build with "conflicting provisioning settings" for any other pairing. Keep signing settings out of the `settings:` block in `project.yml`: they would override the xcconfig. Releases are signed with Developer ID and notarised by `scripts/release.sh`; [docs/releasing.md](docs/releasing.md) has the one-time setup and the steps.
 
 ## Pull requests
 

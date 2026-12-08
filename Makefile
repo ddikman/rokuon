@@ -9,7 +9,7 @@ APP_PATH := $(DERIVED_DATA)/Build/Products/Debug/Rokuon.app
 # Naming the architecture avoids xcodebuild's "multiple matching destinations" warning (arm64 and x86_64 both match).
 DESTINATION := platform=macOS,arch=$(shell uname -m)
 
-.PHONY: help build test lint format project app run previews icon clean
+.PHONY: help build test lint format project app run previews icon release-build clean
 
 help: ## Show this list
 	@echo "Usage: make <target>"
@@ -44,6 +44,11 @@ previews: ## Render the UI preview scenes to .build/previews/*.png
 
 icon: ## Regenerate the app icon set (scripts/generate-app-icon.swift)
 	swift scripts/generate-app-icon.swift
+
+# The signing settings are repeated here so that a Local.xcconfig set up for Developer ID cannot turn this into a
+# signed build. The destination is this machine's architecture, as for `make app`; scripts/release.sh builds both.
+release-build: ## Build the Release app, ad-hoc signed, into build/DerivedData (needs no Apple developer account)
+	xcodebuild -project App/Rokuon.xcodeproj -scheme Rokuon -configuration Release -destination '$(DESTINATION)' -derivedDataPath $(DERIVED_DATA) CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
 
 clean: ## Remove .build and build (SwiftPM and xcodebuild output)
 	rm -rf .build build
