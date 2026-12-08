@@ -29,8 +29,15 @@ nonisolated struct OutputRecipe {
 
     /// The settings for the file, with the source's channel layout when there are more than two channels, so the
     /// channels keep their place and their labels.
-    func settings(forSourceFormat sourceFormat: AVAudioFormat, sourceName: String) throws -> [String: Any] {
-        var settings = formatSettings
+    ///
+    /// `acceptedBitRates` is the encoder's answer to "which bit rates do you take" at a sample rate and channel count,
+    /// the system's by default, so that a test can try what the settings do with any answer.
+    func settings(
+        forSourceFormat sourceFormat: AVAudioFormat,
+        sourceName: String,
+        acceptedBitRates: (_ sampleRate: Double, _ channels: Int) -> [Int]? = AACEncoder.acceptedBitRates,
+    ) throws -> [String: Any] {
+        var settings = formatSettings(acceptedBitRates: acceptedBitRates)
         if plan.channelCount > 2 {
             guard let layout = sourceFormat.settings[AVChannelLayoutKey] else {
                 throw ConversionError.unsupportedLayout(sourceName)
@@ -40,7 +47,7 @@ nonisolated struct OutputRecipe {
         return settings
     }
 
-    private var formatSettings: [String: Any] {
+    private func formatSettings(acceptedBitRates: (_ sampleRate: Double, _ channels: Int) -> [Int]?) -> [String: Any] {
         var settings: [String: Any] = [
             AVSampleRateKey: sampleRate,
             AVNumberOfChannelsKey: plan.channelCount,
@@ -55,8 +62,7 @@ nonisolated struct OutputRecipe {
             if let wanted = plan.bitRate {
                 settings[AVEncoderBitRateKey] = AACEncoder.bitRate(
                     closestTo: wanted,
-                    sampleRate: sampleRate,
-                    channelCount: plan.channelCount,
+                    accepted: acceptedBitRates(sampleRate, plan.channelCount),
                 )
             }
         case .appleLossless:
@@ -94,16 +100,15 @@ private nonisolated enum AACEncoder {
 
     /// `wanted` when the encoder takes it, otherwise the highest rate it takes that is not above it, otherwise its
     /// lowest. Where the encoder cannot say, `wanted` is left to the writer to accept or refuse.
-    static func bitRate(closestTo wanted: Int, sampleRate: Double, channelCount: Int) -> Int {
-        guard let accepted = acceptedBitRates(sampleRate: sampleRate, channelCount: channelCount), !accepted.isEmpty
-        else {
+    static func bitRate(closestTo wanted: Int, accepted: [Int]?) -> Int {
+        guard let accepted, !accepted.isEmpty else {
             return wanted
         }
         if accepted.contains(wanted) { return wanted }
         return accepted.filter { $0 <= wanted }.max() ?? accepted.min() ?? wanted
     }
 
-    private static func acceptedBitRates(sampleRate: Double, channelCount: Int) -> [Int]? {
+    static func acceptedBitRates(sampleRate: Double, channels channelCount: Int) -> [Int]? {
         guard
             let channels = AVAudioChannelCount(exactly: channelCount),
             let input = AVAudioFormat(
