@@ -15,6 +15,11 @@ nonisolated struct OutputRecipe {
 
     /// The rate the file is written at. It is the plan's, except for AAC, whose encoder only has some rates: the
     /// source is resampled up to the next one, so nothing it holds is cut off.
+    ///
+    /// Nothing is written below 8 kHz, in any of the five formats: `AVAudioFile` raises a lower rate to 8 kHz on its
+    /// own, and this recipe does not stand in its way. A source below 8 kHz (a 4 kHz recording of speech, say) comes
+    /// out at 8 kHz and lasts as long as it did. `ChunkReader` resamples it, because the file it is written to then has
+    /// another rate than the file it is read from. The plan keeps the source's rate and knows nothing of this floor.
     var sampleRate: Double {
         switch format {
         case .m4aAAC: AACEncoder.sampleRate(atLeast: plan.sampleRate)
