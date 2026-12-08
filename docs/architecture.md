@@ -1,0 +1,94 @@
+# Architecture
+
+Rokuon is one Swift package at the repository root plus a thin Xcode app target in `App/`. Every feature is its own package target, so the rule "features never import each other" is enforced by the compiler, and `swift build` and `swift test` give a fast loop without Xcode.
+
+This file explains how the code is organised and how to extend it. What the app does is defined by the [design spec](superpowers/specs/2026-12-08-rokuon-v1-design.md); why it is organised this way is recorded in the [ADRs](adr/README.md).
+
+## Module map
+
+| Module | Responsibility | Depends on |
+|---|---|---|
+| `RokuonCore` | Shared kernel, UI-free: time formatting, file naming, audio file info, supported types, app directories, `Ticker`, `Logger.rokuon`. Tiny by rule. | nothing |
+| `DesignSystem` | Tokens, fonts and reusable controls. Knows nothing about audio. | nothing |
+| `LibraryFeature` | The list: tracks, persistence, list UI. | `RokuonCore`, `DesignSystem` |
+| `PlayerFeature` | Playback engine, now-playing header, transport. | `RokuonCore`, `DesignSystem` |
+| `RecorderFeature` | Capture engine, devices, level meter, recording UI. | `RokuonCore`, `DesignSystem` |
+| `ConverterFeature` | Conversion engine, queue, status UI. | `RokuonCore`, `DesignSystem` |
+| `AppFeature` | Composition root: wires the features together; window, menus, lifecycle. | all of the above |
+| `PreviewRenderer` | Dev tool: renders named scenes to PNG so UI can be reviewed without a screen. | `AppFeature` and every module it renders |
+| `RokuonTestSupport` | Test-only helpers: synthesised tone files, fixtures, temporary directories. | `RokuonCore` |
+| `App/` | Xcode app target: `@main`, Info.plist, entitlements, asset catalog. | `AppFeature` |
+
+Test targets are named `<Module>Tests` and exist for every module except `PreviewRenderer` and `RokuonTestSupport`. Each feature's tests depend on the feature, `RokuonCore` and `RokuonTestSupport`; `AppFeatureTests` also sees all four features, because it builds their public fakes directly.
+
+## Dependencies
+
+An arrow means "depends on". `AppFeature` also depends directly on `RokuonCore` and `DesignSystem`.
+
+```
+ App/  (Xcode app target)            PreviewRenderer  (dev tool; also imports what it renders)
+        |                                     |
+        +-----------------+-------------------+
+                          v
+                     AppFeature
+                          |
+      +-------------------+-------------------+-------------------+
+      v                   v                   v                   v
+LibraryFeature      PlayerFeature      RecorderFeature     ConverterFeature
+      |                   |                   |                   |
+      +-------------------+---------+---------+-------------------+
+                                    v
+                         RokuonCore     DesignSystem
+                         (no UI)        (no audio)
+
+ RokuonTestSupport --> RokuonCore          (imported by test targets only)
+```
+
+`Package.swift` is the contract: its dependency lists are exactly this picture. Changing one is a design decision that needs an ADR.
+
+## How features talk
+
+Features never import each other. They expose plain values and closures, and `AppFeature` connects them: `AppModel` is the one place that knows about every feature.
+
+- When a track ends, the player calls its `onFinished` closure and `AppModel` plays the next playable track from the library.
+- Starting a recording calls the recorder's `onWillStart`, which `AppModel` uses to pause the player. A finished recording arrives through `onFinished`, and `AppModel` appends that file to the library without playing it.
+- "Convert To" hands the selected tracks' `URL`s to the converter, which knows nothing about tracks.
+- Quitting or closing the window goes through `AppModel.prepareForTermination()`: stop and save a running recording, cancel a running conversion, flush the library.
+
+When two features seem to need each other's types, pass a `URL`, a value from `RokuonCore` or a closure instead. A type moves into `RokuonCore` only when a second feature needs it; it is a deliberate step, because the kernel stays tiny.
+
+## Patterns
+
+**State.** One `@Observable` main-actor model per feature (`LibraryStore`, `PlayerModel`, `RecorderModel`, `ConverterModel`) plus `AppModel` for coordination. Views are thin: they read the model and call its methods.
+
+**Seams.** Hardware and I/O sit behind a protocol per feature (`PlaybackEngine`, `RecordingEngine`, `ConversionEngine`, `LibraryPersistence`), each with a live implementation and a `public` fake. Dependencies arrive through initialisers with live defaults. There are no singletons and no global mutable state.
+
+**Concurrency.** Swift 6 language mode, with the upcoming features `NonisolatedNonsendingByDefault` and `InferIsolatedConformances` enabled on every target. UI modules and their test targets are main-actor by default (`.defaultIsolation(MainActor.self)`); `RokuonCore`, `RokuonTestSupport` and `RokuonCoreTests` are not. Pure data types and background work are explicitly `nonisolated` and `Sendable`.
+`NonisolatedNonsendingByDefault` makes a `nonisolated async` function run on its caller's actor, so heavy work (probing files, conversion, starting and stopping capture) is marked `@concurrent` to leave the main actor. Long work honours cancellation. AVFoundation calls its delegates on its own queue: mark those methods `nonisolated` and hop to the main actor explicitly.
+
+**Errors.** Typed errors with plain-English `LocalizedError` messages, worded as the spec gives them. Models expose a message string; views show it.
+
+**Logging.** `os.Logger` with subsystem `se.greycastle.rokuon` and one category per module, obtained with `Logger.rokuon("<Module>")`. `print` is reserved for `PreviewRenderer`'s command-line output.
+
+**Testing.** Swift Testing. Models are tested through their public API with fakes at the seams. Engines that need no hardware (conversion, playback loading, persistence) are tested against real files in a temporary directory. No test touches the microphone, the network, `~/Music` or `~/Library`.
+
+**Audio stack.** `AVAudioPlayer` for playback; `AVCaptureSession` with `AVCaptureAudioFileOutput` for recording (device selection and metering built in); `AVAudioFile` read and written in chunks for conversion.
+
+## Looking at the UI
+
+Nobody reviewing a change can see a screen, so `PreviewRenderer` renders named scenes to PNG: `make previews` writes `.build/previews/<scene>.png`, and `swift run PreviewRenderer .build/previews <filter>` renders only scenes whose name contains the filter. Open the PNGs with an image viewer or the Read tool.
+
+Each feature registers its scenes in `Sources/PreviewRenderer/Scenes+<Feature>.swift`, built from its preview factory (the model in each visual state, backed by fakes). Scenes render in a never-shown window forced to dark appearance at 2x, so the output does not depend on the display or the system appearance. Because that window is never key, anything that depends on the window being active, such as the accent-coloured list selection, renders in its inactive style. CI does not run the renderer: it needs a window-server session, which a headless runner may not have.
+
+## Adding a feature slice
+
+A slice is a feature module end to end. Work in this order; it is done when the Definition of Done in `AGENTS.md` is ticked.
+
+1. **Name it** `<Name>Feature`, after what the user does. If it seems to need another feature's data, pass a `URL` or a closure through `AppFeature` instead of a dependency.
+2. **Declare the targets** in `Package.swift`: a target `<Name>Feature` depending on `RokuonCore` and `DesignSystem` only, and a test target `<Name>FeatureTests` depending on the feature, `RokuonCore` and `RokuonTestSupport`, both with `uiSwiftSettings`. Add the feature to `AppFeature`, `PreviewRenderer` and `AppFeatureTests`. A new module needs an ADR the maintainer has approved first.
+3. **Lay out the folder** `Sources/<Name>Feature/` with files side by side, named for what they are: the engine protocol, the live engine, the `public` fake, the model, the views and the preview factory. No `Models/`, `Views/` or `Services/` folders.
+4. **Write the model tests first**, against the fake engine, and watch them go red. Then write the model until they pass. Test the live engine only where it needs no hardware, against real files in a temporary directory.
+5. **Build the views** from `DesignSystem` tokens and controls. Give every interactive control an accessibility label and honour Reduce Motion.
+6. **Add the scenes**: `Scenes+<Name>.swift` in `PreviewRenderer`. Run `make previews`, look at the PNGs and fix what looks wrong.
+7. **Wire it in `AppFeature`**: construct the live engine in `AppModel.live()` and the fake in `AppModel.preview(_:)`, connect the closures, add menu commands, and test the cross-feature behaviour in `AppFeatureTests`.
+8. **Finish**: run `make lint && make build && make test && make app`, update this file if the structure changed, and commit with a Conventional message such as `feat(<name>): ...`.
