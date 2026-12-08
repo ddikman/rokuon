@@ -44,7 +44,6 @@ public struct RecordingOptionsMenu: View {
         .menuIndicator(.hidden)
         .focused($isFocused)
         .focusEffectDisabled()
-        .fixedSize()
         .disabled(model.isBusy)
         .accessibilityLabel("Recording options")
         .accessibilityValue("\(model.selectedDeviceName), \(model.format.displayName)")
