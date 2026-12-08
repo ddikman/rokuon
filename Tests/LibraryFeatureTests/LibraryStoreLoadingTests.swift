@@ -7,7 +7,15 @@ import Testing
 /// A persistence whose `load()` stays inside the call until the test lets it go, the way a slow disk or a stalled
 /// network volume would hold the first read, so that a test can act while the saved list is half read. It counts the
 /// reads and keeps what is saved like `InMemoryLibraryPersistence`.
+///
+/// A read held here keeps one thread of the pool the tests run on. Only `LibraryStoreLoadingTests.GatedReads` uses
+/// this, and it runs its tests one at a time; see there for why.
 private nonisolated final class GatedPersistence: LibraryPersistence {
+    /// How many reads are held, in all the persistences there are, at this moment.
+    private static let held = Mutex(0)
+    /// How long a read stays held when the test never lets it go, in seconds. No test is meant to take nearly as long.
+    private static let longestHold = 30
+
     private let inner: InMemoryLibraryPersistence
     private let reads = Mutex(0)
     private let gate = DispatchSemaphore(value: 0)
@@ -28,7 +36,18 @@ private nonisolated final class GatedPersistence: LibraryPersistence {
     func load() throws -> [Track] {
         reads.withLock { $0 += 1 }
         entered.yield()
-        gate.wait()
+        let heldNow = Self.held.withLock { count -> Int in
+            count += 1
+            return count
+        }
+        defer { Self.held.withLock { $0 -= 1 } }
+        if heldNow > 1 {
+            Issue.record("\(heldNow) reads are held at once; a small machine has no thread left to let them go")
+        }
+        // A test that never opens the gate must not keep this thread, and with it the rest of the run, for ever.
+        if gate.wait(timeout: .now() + .seconds(Self.longestHold)) == .timedOut {
+            Issue.record("The gate was not opened within \(Self.longestHold) s; the read was let go to free the thread")
+        }
         gate.signal()  // Once open, the gate stays open for every read that follows.
         return try inner.load()
     }
@@ -190,27 +209,6 @@ struct LibraryStoreLoadingTests {
     // A file can be opened before the app has finished starting, from Finder or from the Dock: `add` and `flush()` can
     // then meet a saved list that has not been read, or is being read this very moment.
 
-    /// A file opened while the list is still being read joins the saved rows. The read must not replace it.
-    @Test func addDuringLoadIsKept() async throws {
-        let directory = try TemporaryDirectory()
-        defer { directory.remove() }
-        let old = try ToneFile.make(named: "old", in: directory.url)
-        let new = try ToneFile.make(named: "new", in: directory.url)
-        let persistence = GatedPersistence(tracks: [Track(url: old)])
-        let store = LibraryStore(persistence: persistence, saveDelay: .seconds(60))
-
-        let loading = Task { await store.load() }
-        await persistence.loadIsInFlight()
-        let adding = Task { await store.add([new]) }
-        persistence.open()
-        await loading.value
-        let result = await adding.value
-
-        #expect(store.tracks.map(\.displayName) == ["old.wav", "new.wav"])
-        #expect(result.added == Array(store.tracks.dropFirst()), "the result must name the row that is in the list")
-        #expect(store.selection == Set(store.tracks.dropFirst().map(\.id)))
-    }
-
     /// `add` reads the saved list itself when nothing has asked for it yet.
     @Test func addWithoutLoadKeepsTheSavedList() async throws {
         let directory = try TemporaryDirectory()
@@ -223,22 +221,6 @@ struct LibraryStoreLoadingTests {
 
         #expect(store.tracks.map(\.displayName) == ["old.wav", "new.wav"])
         #expect(result.added.map(\.displayName) == ["new.wav"])
-    }
-
-    /// Quitting while a slow disk is still being read must not replace the saved list with the empty one in memory.
-    @Test func flushDuringLoadDoesNotOverwriteTheSavedList() async {
-        let persistence = GatedPersistence(tracks: [Track(url: URL(fileURLWithPath: "/Music/old.wav"))])
-        let store = LibraryStore(persistence: persistence, saveDelay: .seconds(60))
-        let loading = Task { await store.load() }
-        await persistence.loadIsInFlight()
-
-        store.flush()
-
-        #expect(persistence.saveCount == 0)
-        #expect(persistence.saved.map(\.displayName) == ["old.wav"])
-        persistence.open()
-        await loading.value
-        #expect(store.tracks.map(\.displayName) == ["old.wav"])
     }
 
     /// Quitting right after launch, before anything has asked for the saved list.
@@ -264,37 +246,93 @@ struct LibraryStoreLoadingTests {
         #expect(persistence.saved.map(\.displayName) == ["old.wav"])
     }
 
-    /// `load()` means the saved list has been read. A second call finds it so, and must not read it again over the
-    /// rows added since.
-    @Test func loadTwiceReadsOnce() async throws {
-        let directory = try TemporaryDirectory()
-        defer { directory.remove() }
-        let old = try ToneFile.make(named: "old", in: directory.url)
-        let new = try ToneFile.make(named: "new", in: directory.url)
-        let persistence = GatedPersistence(tracks: [Track(url: old)])
-        persistence.open()
-        let store = LibraryStore(persistence: persistence, saveDelay: .seconds(60))
+    // MARK: Reads held half done
 
-        await store.load()
-        await store.add([new])
-        await store.load()
+    /// The tests that use a `GatedPersistence`: they hold the read of the saved list half done, or count the reads.
+    ///
+    /// A held read keeps a thread of the pool the tests run on until its test lets it go, and that test needs a free
+    /// thread of the pool to get as far as letting it go. A machine with few cores has few threads, so with three
+    /// reads held at once on three threads nothing in the run can go on, and it waits for ever. These tests therefore
+    /// run one at a time, each holding one read: one thread of a pool that has at least two. `GatedPersistence`
+    /// records an issue when a second read is held while one already is, so that a gated test put outside this suite
+    /// fails on any machine and not only on a small one.
+    @Suite(.serialized)
+    struct GatedReads {
+        /// A file opened while the list is still being read joins the saved rows. The read must not replace it.
+        @Test func addDuringLoadIsKept() async throws {
+            let directory = try TemporaryDirectory()
+            defer { directory.remove() }
+            let old = try ToneFile.make(named: "old", in: directory.url)
+            let new = try ToneFile.make(named: "new", in: directory.url)
+            let persistence = GatedPersistence(tracks: [Track(url: old)])
+            defer { persistence.open() }
+            let store = LibraryStore(persistence: persistence, saveDelay: .seconds(60))
 
-        #expect(store.tracks.map(\.displayName) == ["old.wav", "new.wav"])
-        #expect(persistence.loadCount == 1)
-    }
+            let loading = Task { await store.load() }
+            await persistence.loadIsInFlight()
+            let adding = Task { await store.add([new]) }
+            persistence.open()
+            await loading.value
+            let result = await adding.value
 
-    /// Two calls that overlap share the one read.
-    @Test func overlappingLoadsReadOnce() async {
-        let persistence = GatedPersistence(tracks: [Track(url: URL(fileURLWithPath: "/Music/old.wav"))])
-        let store = LibraryStore(persistence: persistence)
-        let first = Task { await store.load() }
-        await persistence.loadIsInFlight()
-        let second = Task { await store.load() }
-        persistence.open()
-        await first.value
-        await second.value
+            #expect(store.tracks.map(\.displayName) == ["old.wav", "new.wav"])
+            #expect(result.added == Array(store.tracks.dropFirst()), "the result must name the row in the list")
+            #expect(store.selection == Set(store.tracks.dropFirst().map(\.id)))
+        }
 
-        #expect(store.tracks.map(\.displayName) == ["old.wav"])
-        #expect(persistence.loadCount == 1)
+        /// Quitting while a slow disk is still being read must not replace the saved list with the empty one in
+        /// memory.
+        @Test func flushDuringLoadDoesNotOverwriteTheSavedList() async {
+            let old = Track(url: URL(fileURLWithPath: "/Music/old.wav"))
+            let persistence = GatedPersistence(tracks: [old])
+            defer { persistence.open() }
+            let store = LibraryStore(persistence: persistence, saveDelay: .seconds(60))
+            let loading = Task { await store.load() }
+            await persistence.loadIsInFlight()
+
+            store.flush()
+
+            #expect(persistence.saveCount == 0)
+            #expect(persistence.saved.map(\.displayName) == ["old.wav"])
+            persistence.open()
+            await loading.value
+            #expect(store.tracks.map(\.displayName) == ["old.wav"])
+        }
+
+        /// `load()` means the saved list has been read. A second call finds it so, and must not read it again over the
+        /// rows added since.
+        @Test func loadTwiceReadsOnce() async throws {
+            let directory = try TemporaryDirectory()
+            defer { directory.remove() }
+            let old = try ToneFile.make(named: "old", in: directory.url)
+            let new = try ToneFile.make(named: "new", in: directory.url)
+            let persistence = GatedPersistence(tracks: [Track(url: old)])
+            persistence.open()
+            let store = LibraryStore(persistence: persistence, saveDelay: .seconds(60))
+
+            await store.load()
+            await store.add([new])
+            await store.load()
+
+            #expect(store.tracks.map(\.displayName) == ["old.wav", "new.wav"])
+            #expect(persistence.loadCount == 1)
+        }
+
+        /// Two calls that overlap share the one read.
+        @Test func overlappingLoadsReadOnce() async {
+            let old = Track(url: URL(fileURLWithPath: "/Music/old.wav"))
+            let persistence = GatedPersistence(tracks: [old])
+            defer { persistence.open() }
+            let store = LibraryStore(persistence: persistence)
+            let first = Task { await store.load() }
+            await persistence.loadIsInFlight()
+            let second = Task { await store.load() }
+            persistence.open()
+            await first.value
+            await second.value
+
+            #expect(store.tracks.map(\.displayName) == ["old.wav"])
+            #expect(persistence.loadCount == 1)
+        }
     }
 }
