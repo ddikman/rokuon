@@ -25,13 +25,26 @@ struct AVAudioPlayerEngineTests {
         #expect(!engine.isPlaying)
     }
 
-    @Test func loadsEveryFixture() throws {
-        for url in [try Fixture.mp3, try Fixture.oggVorbis, try Fixture.opus] {
-            try engine.load(url)
+    /// Each fixture is one second long. Ogg Vorbis and Opus are tried only where this macOS can decode them.
+    private func expectOneSecondLoad(of url: URL) throws {
+        try engine.load(url)
 
-            #expect(abs(engine.duration - 1) < 0.1, "\(url.lastPathComponent) should be one second long")
-            #expect(!engine.isPlaying)
-        }
+        #expect(abs(engine.duration - 1) < 0.1, "\(url.lastPathComponent) should be one second long")
+        #expect(!engine.isPlaying)
+    }
+
+    @Test func engineLoadsTheMP3Fixture() throws {
+        try expectOneSecondLoad(of: Fixture.mp3)
+    }
+
+    @Test(.enabled(if: Fixture.canDecode(try Fixture.oggVorbis), "this macOS cannot decode Ogg Vorbis"))
+    func engineLoadsTheOggVorbisFixture() throws {
+        try expectOneSecondLoad(of: Fixture.oggVorbis)
+    }
+
+    @Test(.enabled(if: Fixture.canDecode(try Fixture.opus), "this macOS cannot decode Opus"))
+    func engineLoadsTheOpusFixture() throws {
+        try expectOneSecondLoad(of: Fixture.opus)
     }
 
     @Test func loadingGarbageThrows() throws {

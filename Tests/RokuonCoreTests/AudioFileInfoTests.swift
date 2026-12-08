@@ -37,7 +37,7 @@ struct AudioFileInfoTests {
         #expect(info.isLossless == expected.isLossless)
     }
 
-    @Test func loadsFixtures() throws {
+    @Test func loadsTheMP3Fixture() throws {
         let mp3 = try AudioFileInfo.load(from: Fixture.mp3)
         #expect(mp3.formatName == "MP3")
         #expect(mp3.bitDepth == nil)
@@ -45,7 +45,10 @@ struct AudioFileInfoTests {
         #expect(mp3.sampleRate == 44_100)
         #expect(mp3.channelCount == 1)
         #expect(abs(mp3.duration - 1.0) < 0.1)
+    }
 
+    @Test(.enabled(if: Fixture.canDecode(try Fixture.oggVorbis), "this macOS cannot decode Ogg Vorbis"))
+    func loadsTheOggVorbisFixture() throws {
         let ogg = try AudioFileInfo.load(from: Fixture.oggVorbis)
         #expect(ogg.formatName == "Ogg Vorbis")
         #expect(ogg.bitDepth == nil)
@@ -53,7 +56,10 @@ struct AudioFileInfoTests {
         #expect(ogg.sampleRate == 44_100)
         #expect(ogg.channelCount == 2)
         #expect(abs(ogg.duration - 1.0) < 0.1)
+    }
 
+    @Test(.enabled(if: Fixture.canDecode(try Fixture.opus), "this macOS cannot decode Opus"))
+    func loadsTheOpusFixture() throws {
         let opus = try AudioFileInfo.load(from: Fixture.opus)
         #expect(opus.formatName == "Opus")
         #expect(opus.bitDepth == nil)

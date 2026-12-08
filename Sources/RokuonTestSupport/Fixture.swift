@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// A committed fixture is missing from the test support bundle.
@@ -27,6 +28,18 @@ public enum Fixture {
     /// Opus in an Ogg container, mono, 48 kHz.
     public static var opus: URL {
         get throws { try resource("tone", extension: "opus") }
+    }
+
+    /// Whether this system can decode the audio file at `fixture`, found out by opening it for reading with
+    /// `AVAudioFile`, which is the first step the app takes with a file too. Nothing is played and nothing is written.
+    ///
+    /// The app targets macOS 15 and Ogg Vorbis and Opus were only tried on macOS 26, so a test that needs one of them
+    /// runs where this says yes and is skipped, with its reason, where it says no. A fixture that is missing from the
+    /// bundle is not a system that cannot decode it: the getter throws, and a test condition that throws is a failure.
+    ///
+    ///     @Test(.enabled(if: Fixture.canDecode(try Fixture.oggVorbis), "this macOS cannot decode Ogg Vorbis"))
+    public static func canDecode(_ fixture: URL) -> Bool {
+        (try? AVAudioFile(forReading: fixture)) != nil
     }
 
     private static func resource(_ name: String, extension fileExtension: String) throws -> URL {

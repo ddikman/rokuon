@@ -161,24 +161,38 @@ struct AudioFileConversionEngineTests {
         #expect(info.bitDepth == (format == .m4aAAC ? nil : 16))
     }
 
-    @Test func convertsFromLossyFixtures() async throws {
+    @Test func convertsFromAnMP3Fixture() async throws {
         let directory = try TemporaryDirectory()
         defer { directory.remove() }
 
         let mp3 = try await convert(Fixture.mp3, to: .wav, named: "mp3", in: directory.url)
-        let ogg = try await convert(Fixture.oggVorbis, to: .wav, named: "ogg", in: directory.url)
-        let opus = try await convert(Fixture.opus, to: .wav, named: "opus", in: directory.url)
 
         let mp3Info = try AudioFileInfo.load(from: mp3)
         #expect(abs(mp3Info.duration - 1.0) < 0.15)
         #expect(mp3Info.sampleRate == 44_100)
         #expect(mp3Info.channelCount == 1)
         #expect(mp3Info.bitDepth == 16)
+    }
+
+    @Test(.enabled(if: Fixture.canDecode(try Fixture.oggVorbis), "this macOS cannot decode Ogg Vorbis"))
+    func convertsFromAnOggVorbisFixture() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+
+        let ogg = try await convert(Fixture.oggVorbis, to: .wav, named: "ogg", in: directory.url)
 
         let oggInfo = try AudioFileInfo.load(from: ogg)
         #expect(abs(oggInfo.duration - 1.0) < 0.15)
         #expect(oggInfo.sampleRate == 44_100)
         #expect(oggInfo.channelCount == 2)
+    }
+
+    @Test(.enabled(if: Fixture.canDecode(try Fixture.opus), "this macOS cannot decode Opus"))
+    func convertsFromAnOpusFixture() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+
+        let opus = try await convert(Fixture.opus, to: .wav, named: "opus", in: directory.url)
 
         let opusInfo = try AudioFileInfo.load(from: opus)
         #expect(abs(opusInfo.duration - 1.0) < 0.15)
