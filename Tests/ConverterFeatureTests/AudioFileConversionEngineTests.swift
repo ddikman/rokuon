@@ -92,10 +92,12 @@ struct AudioFileConversionEngineTests {
         return nil
     }
 
-    /// A half-second 16-bit WAV in which channel `n` holds the constant `n * 1000`, so a channel that moves can be
-    /// seen. With a `layoutTag` the channels are labelled as that layout, for example 5.1.
+    /// A 16-bit WAV, a half-second long unless `frames` says otherwise, in which channel `n` holds the constant
+    /// `n * 1000`, so a channel that moves can be seen. With a `layoutTag` the channels are labelled as that layout, for
+    /// example 5.1. Made without computing a tone, so a long source costs next to nothing.
     private func makeChannelCodedSource(
         channels: Int,
+        frames: AVAudioFrameCount = 22_050,
         layoutTag: AudioChannelLayoutTag? = nil,
         in directory: URL,
     ) throws -> URL {
@@ -119,7 +121,6 @@ struct AudioFileConversionEngineTests {
             commonFormat: .pcmFormatInt16,
             interleaved: false,
         )
-        let frames: AVAudioFrameCount = 22_050
         guard
             let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames),
             let data = buffer.int16ChannelData
@@ -426,6 +427,25 @@ struct AudioFileConversionEngineTests {
         #expect(values.dropLast().allSatisfy { $0 < 1 })
     }
 
+    /// A long file is not reported after every chunk: each report is a job for the main actor, and a two-hour file has
+    /// thousands of chunks. There is one report per whole percent at most, they never go down, and the last is exactly 1.
+    /// 3 500 000 frames are 107 chunks, so a report for every one of them would be more than there are percent.
+    @Test func progressIsReportedAtMostOncePerPercent() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let source = try makeChannelCodedSource(channels: 1, frames: 3_500_000, in: directory.url)
+        let log = ProgressLog()
+
+        try await convert(source, to: .wav, in: directory.url, log: log)
+
+        let values = log.values
+        #expect(values.count <= 101)
+        #expect(values == values.sorted())
+        #expect(values.last == 1.0)
+        let percents = values.dropLast().map { Int($0 * 100) }
+        #expect(Set(percents).count == percents.count, "Two reports fell in the same whole percent.")
+    }
+
     /// A source with no audio in it has nothing to divide by. When the new file opens, which it does with nothing in it,
     /// the call ends at exactly 1. When the writer leaves nothing that opens (Apple's FLAC writer does), the call fails
     /// as `.conversionFailed`, never reports 1, and leaves nothing behind.
@@ -507,7 +527,7 @@ struct AudioFileConversionEngineTests {
                     to: .wav,
                     destination: destination,
                     progress: { _ in
-                        // The first report comes after the first chunk is written, so the output is there by now.
+                        // A report comes after a chunk has been written, so the output is there by now.
                         if FileManager.default.fileExists(atPath: destination.path) {
                             existedWhileConverting.raise()
                         }

@@ -152,6 +152,7 @@ public nonisolated struct AudioFileConversionEngine: ConversionEngine {
 
         let chunks = try ChunkReader(input: input, output: output, sourceName: sourceName)
         let totalFrames = input.length
+        var reportedPercent = 0
         while true {
             try Task.checkCancellation()
             guard let chunk = try chunks.next() else { break }
@@ -161,9 +162,15 @@ public nonisolated struct AudioFileConversionEngine: ConversionEngine {
                 logger.error("Couldn't write \(destinationName): \(String(describing: error), privacy: .public)")
                 throw ConversionError.writeFailed(destinationName)
             }
-            // Short of the end, so the total is more than zero. The last report is made once the file is finished.
+            // Short of the end, so the total is more than zero. A report is a job for whoever listens, and a long file has
+            // thousands of chunks, so it is made when the whole percent goes up, at most 99 times. The last report, 1, is
+            // made once the file is finished.
             if input.framePosition < totalFrames {
-                progress(Double(input.framePosition) / Double(totalFrames))
+                let fraction = Double(input.framePosition) / Double(totalFrames)
+                if Int(fraction * 100) > reportedPercent {
+                    reportedPercent = Int(fraction * 100)
+                    progress(fraction)
+                }
             }
         }
 
