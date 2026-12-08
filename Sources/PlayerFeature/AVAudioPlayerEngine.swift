@@ -44,7 +44,7 @@ public final class AVAudioPlayerEngine: PlaybackEngine {
         do {
             player = try AVAudioPlayer(contentsOf: url)
         } catch {
-            logger.error("Couldn't load \(url.lastPathComponent): \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't load \(url.lastPathComponent): \(error.logSummary, privacy: .public)")
             throw PlaybackError.unplayable(url.lastPathComponent)
         }
 
@@ -131,7 +131,7 @@ final class PlaybackEndDelegate: NSObject, AVAudioPlayerDelegate {
     }
 
     nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
-        send(.failed(error.map { String(describing: $0) } ?? "the file could not be decoded"))
+        send(.failed(error?.logSummary ?? "the file could not be decoded"))
     }
 
     private nonisolated func send(_ end: PlaybackEnd) {

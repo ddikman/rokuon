@@ -56,7 +56,7 @@ public enum SupportedAudio {
         do {
             names = try fileManager.contentsOfDirectory(atPath: folder.path)
         } catch {
-            logger.error("Couldn't list \(folder.lastPathComponent): \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't list \(folder.lastPathComponent): \(error.logSummary, privacy: .public)")
             return []
         }
 

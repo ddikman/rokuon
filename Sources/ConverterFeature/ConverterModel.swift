@@ -241,7 +241,7 @@ public final class ConverterModel {
         } catch {
             if !(error is ConversionError) {
                 logger.error(
-                    "Couldn't convert \(request.source.lastPathComponent): \(String(describing: error), privacy: .public)"
+                    "Couldn't convert \(request.source.lastPathComponent): \(error.logSummary, privacy: .public)"
                 )
             }
             let reason = Self.reason(for: error, source: request.source)

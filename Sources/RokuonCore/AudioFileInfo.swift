@@ -43,7 +43,7 @@ public struct AudioFileInfo: Sendable, Equatable {
         do {
             file = try AVAudioFile(forReading: url)
         } catch {
-            logger.error("Couldn't open \(url.lastPathComponent): \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't open \(url.lastPathComponent): \(error.logSummary, privacy: .public)")
             throw AudioFileError.unreadable(url.lastPathComponent)
         }
 

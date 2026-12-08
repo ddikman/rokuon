@@ -94,7 +94,7 @@ public nonisolated struct AudioFileConversionEngine: ConversionEngine {
         do {
             return try AVAudioFile(forReading: source, commonFormat: clientFormat, interleaved: false)
         } catch {
-            logger.error("Couldn't open \(source.lastPathComponent): \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't open \(source.lastPathComponent): \(error.logSummary, privacy: .public)")
             throw ConversionError.unreadableSource(source.lastPathComponent)
         }
     }
@@ -121,7 +121,7 @@ public nonisolated struct AudioFileConversionEngine: ConversionEngine {
             try FileManager.default.removeItem(at: destination)
         } catch {
             logger.error(
-                "Couldn't remove \(destination.lastPathComponent): \(String(describing: error), privacy: .public)"
+                "Couldn't remove \(destination.lastPathComponent): \(error.logSummary, privacy: .public)"
             )
         }
     }
@@ -146,7 +146,7 @@ public nonisolated struct AudioFileConversionEngine: ConversionEngine {
                 interleaved: false,
             )
         } catch {
-            logger.error("Couldn't write \(destinationName): \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't write \(destinationName): \(error.logSummary, privacy: .public)")
             throw ConversionError.writeFailed(destinationName)
         }
 
@@ -159,7 +159,7 @@ public nonisolated struct AudioFileConversionEngine: ConversionEngine {
             do {
                 try output.write(from: chunk)
             } catch {
-                logger.error("Couldn't write \(destinationName): \(String(describing: error), privacy: .public)")
+                logger.error("Couldn't write \(destinationName): \(error.logSummary, privacy: .public)")
                 throw ConversionError.writeFailed(destinationName)
             }
             // Short of the end, so the total is more than zero. A report is a job for whoever listens, and a long file has
@@ -191,7 +191,7 @@ public nonisolated struct AudioFileConversionEngine: ConversionEngine {
             written = try AVAudioFile(forReading: destination)
         } catch {
             logger.error(
-                "\(destination.lastPathComponent) cannot be read back: \(String(describing: error), privacy: .public)"
+                "\(destination.lastPathComponent) cannot be read back: \(error.logSummary, privacy: .public)"
             )
             throw ConversionError.conversionFailed(sourceName)
         }

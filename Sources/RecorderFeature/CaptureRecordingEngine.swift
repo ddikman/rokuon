@@ -301,7 +301,7 @@ public final class CaptureRecordingEngine: RecordingEngine {
         do {
             input = try AVCaptureDeviceInput(device: device)
         } catch {
-            logger.error("Couldn't open the microphone: \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't open the microphone: \(error.logSummary, privacy: .public)")
             throw RecordingError.couldNotStart
         }
         let session = bridge.session
@@ -339,7 +339,7 @@ public final class CaptureRecordingEngine: RecordingEngine {
         if let error = error as? RecordingError {
             return error
         }
-        logger.error("Recording failed to start: \(String(describing: error), privacy: .public)")
+        logger.error("Recording failed to start: \(error.logSummary, privacy: .public)")
         return .couldNotStart
     }
 }

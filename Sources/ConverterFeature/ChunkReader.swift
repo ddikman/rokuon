@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import RokuonCore
 import os
 
 private nonisolated let logger = Logger.rokuon("ConverterFeature")
@@ -87,9 +88,8 @@ nonisolated final class ChunkReader {
         if let readFailure { throw readFailure }
         switch status {
         case .error:
-            logger.error(
-                "Couldn't convert \(self.sourceName): \(String(describing: conversionError), privacy: .public)"
-            )
+            let detail = conversionError?.logSummary ?? "no error given"
+            logger.error("Couldn't convert \(self.sourceName): \(detail, privacy: .public)")
             throw ConversionError.conversionFailed(sourceName)
         case .endOfStream:
             finished = true
@@ -112,7 +112,7 @@ nonisolated final class ChunkReader {
         do {
             try input.read(into: readBuffer, frameCount: count)
         } catch {
-            logger.error("Couldn't read \(self.sourceName): \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't read \(self.sourceName): \(error.logSummary, privacy: .public)")
             throw ConversionError.unreadableSource(sourceName)
         }
         return readBuffer.frameLength > 0

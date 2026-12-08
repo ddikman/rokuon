@@ -221,7 +221,7 @@ public final class RecorderModel {
         do {
             url = try newRecordingURL()
         } catch {
-            logger.error("Couldn't choose a file: \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't choose a file: \(error.logSummary, privacy: .public)")
             failToStart(with: .couldNotStart)
             return
         }
@@ -408,7 +408,7 @@ public final class RecorderModel {
         do {
             try FileManager.default.removeItem(at: url)
         } catch {
-            logger.error("Couldn't remove \(url.lastPathComponent): \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't remove \(url.lastPathComponent): \(error.logSummary, privacy: .public)")
         }
     }
 
@@ -428,7 +428,7 @@ public final class RecorderModel {
         if let error = error as? RecordingError {
             return error
         }
-        logger.error("Recording failed: \(String(describing: error), privacy: .public)")
+        logger.error("Recording failed: \(error.logSummary, privacy: .public)")
         return fallback
     }
 }

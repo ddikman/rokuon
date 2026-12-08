@@ -106,7 +106,7 @@ public final class AppModel {
         do {
             return try FileLibraryPersistence.standard()
         } catch {
-            logger.error("Couldn't prepare the list's folder: \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't prepare the list's folder: \(error.logSummary, privacy: .public)")
             return InMemoryLibraryPersistence()
         }
     }

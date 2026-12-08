@@ -47,7 +47,7 @@ nonisolated enum LibraryFiles {
         do {
             return try persistence.load().map(locate)
         } catch {
-            logger.error("Couldn't load the list: \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't load the list: \(error.logSummary, privacy: .public)")
             return []
         }
     }
@@ -72,7 +72,7 @@ nonisolated enum LibraryFiles {
         do {
             return try url.bookmarkData()
         } catch {
-            logger.error("Couldn't bookmark \(url.lastPathComponent): \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't bookmark \(url.lastPathComponent): \(error.logSummary, privacy: .public)")
             return nil
         }
     }

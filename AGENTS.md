@@ -32,7 +32,7 @@ make clean      remove .build and build
 
 | Module | Owns | Depends on |
 |---|---|---|
-| `RokuonCore` | UI-free kernel: time formatting, file naming, audio file info, supported types, AAC encoder limits (`AACEncoding`), directories, `Ticker`, `Logger.rokuon` | nothing |
+| `RokuonCore` | UI-free kernel: time formatting, file naming, audio file info, supported types, AAC encoder limits (`AACEncoding`), directories, `Ticker`, `Logger.rokuon`, `Error.logSummary` | nothing |
 | `DesignSystem` | tokens, fonts, reusable controls; knows nothing about audio | nothing |
 | `LibraryFeature` | the list: tracks, persistence, list UI | `RokuonCore`, `DesignSystem` |
 | `PlayerFeature` | playback engine, now-playing header, transport | `RokuonCore`, `DesignSystem` |
@@ -91,7 +91,7 @@ Each feature folder holds, side by side:
 
 - Concurrency: UI modules and their tests are main-actor by default. Pure data types and background work are `nonisolated` and `Sendable`. `NonisolatedNonsendingByDefault` is on, so a `nonisolated async` function runs on its caller's actor: mark heavy work (file probing, conversion, capture start/stop) `@concurrent`. Nothing slow runs on the main actor; honour cancellation.
 - Errors: typed errors with plain-English `LocalizedError` messages, worded exactly as the spec or task gives them; models expose a message string to the UI. Shipping code throws; it has no `try!`, force unwraps, implicitly unwrapped optionals or `fatalError`. Lint checks the first three in every file that does not `import Testing`, so test helpers are held to the same rules.
-- Logging: `Logger.rokuon("<Module>")` (subsystem `se.greycastle.rokuon`). `print` belongs to `PreviewRenderer`'s command-line output only.
+- Logging: `Logger.rokuon("<Module>")` (subsystem `se.greycastle.rokuon`). `print` belongs to `PreviewRenderer`'s command-line output only. An error is logged as `error.logSummary` (its domain and code), never as its description, which holds the person's file paths.
 
 ## User files are sacred
 

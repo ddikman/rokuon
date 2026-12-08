@@ -79,7 +79,7 @@ public final class LibraryStore {
         do {
             try persistence.save(tracks)
         } catch {
-            logger.error("Couldn't save the list: \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't save the list: \(error.logSummary, privacy: .public)")
         }
     }
 

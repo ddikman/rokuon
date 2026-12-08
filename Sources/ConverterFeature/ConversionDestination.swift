@@ -42,7 +42,7 @@ public nonisolated enum ConversionDestination {
         do {
             fallbackFolder = try fallbackDirectory()
         } catch {
-            logger.error("No folder for \(fileName): \(String(describing: error), privacy: .public)")
+            logger.error("No folder for \(fileName): \(error.logSummary, privacy: .public)")
             throw ConversionError.writeFailed(fileName)
         }
         let url = FileNaming.uniqueURL(for: fallbackFolder.appendingPathComponent(fileName), fileManager: fileManager)

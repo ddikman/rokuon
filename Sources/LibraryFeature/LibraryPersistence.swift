@@ -42,7 +42,7 @@ public nonisolated struct FileLibraryPersistence: LibraryPersistence {
             }
             return document.tracks
         } catch {
-            logger.error("Couldn't read the list, setting it aside: \(String(describing: error), privacy: .public)")
+            logger.error("Couldn't read the list, setting it aside: \(error.logSummary, privacy: .public)")
             try setAside()
             return []
         }
