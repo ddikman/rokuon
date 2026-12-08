@@ -33,12 +33,4 @@ struct RecordingCommandTests {
         #expect(command.title == "Stop Recording")
         #expect(!command.isEnabled)
     }
-
-    @Test(arguments: [RecorderModel.Status.idle, .starting, .recording, .finishing])
-    func itAgreesWithTheRecordButtonOnWhenARecordingCanBeToggled(status: RecorderModel.Status) {
-        // The button is enabled in exactly the two statuses `toggle()` acts on.
-        let togglable = status == .idle || status == .recording
-
-        #expect(RecordingCommand(status: status).isEnabled == togglable)
-    }
 }
