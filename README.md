@@ -46,7 +46,7 @@ A recording or a conversion that would land on a name that is taken gets ` 2`, `
 
 ## Status
 
-**pre-release: recording has not been verified on real hardware by the authors' automation; please report issues.**
+**pre-release: recording has not been verified on real hardware by the authors' automation; please [report issues](https://github.com/ddikman/rokuon/issues).**
 
 Signing and notarisation have not been exercised yet: the release script and its guide ([docs/releasing.md](docs/releasing.md)) exist, but their signing, notarisation and stapling steps have not been run. There are no downloadable builds, so to try Rokuon you build it from source.
 
