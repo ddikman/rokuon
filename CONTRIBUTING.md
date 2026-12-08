@@ -41,7 +41,7 @@ macOS asks your terminal for microphone access the first time.
 
 ## Changing the Xcode project
 
-Edit `App/project.yml`, run `make project`, and commit the regenerated `App/Rokuon.xcodeproj` and `App/Info.plist` together with it. Never hand-edit the generated files. Right after a commit, `make project && git status --short App` should print nothing.
+Edit `App/project.yml`, run `make project`, and commit the regenerated `App/Rokuon.xcodeproj` and `App/Info.plist` together with it. Never hand-edit the generated files. The committed files were generated with XcodeGen 2.49.0. Right after a commit, `make project && git status --short App` should print nothing, but only in a checkout folder named `rokuon`: `project.pbxproj` records the folder's name in two lines, so in a differently named folder `make project` rewrites exactly those two lines. Leave them as `rokuon` when you commit; no XcodeGen setting avoids this.
 
 ## Signing
 
