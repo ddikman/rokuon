@@ -1,0 +1,309 @@
+import ConverterFeature
+import Foundation
+import LibraryFeature
+import Observation
+import PlayerFeature
+import RecorderFeature
+import RokuonCore
+import os
+
+private let logger = Logger.rokuon("AppFeature")
+
+/// The one place the four features meet. It owns their models and holds every rule that crosses them: a track that ends
+/// starts the next playable one, recording pauses playback and keeps it from starting, a removed row that was playing
+/// stops, a finished recording joins the list, and quitting saves what is under way.
+///
+/// The features never see each other. They report through closures set in `init`, and the views call this model, never
+/// a feature, for anything that touches more than one of them.
+@Observable
+public final class AppModel {
+    public let library: LibraryStore
+    public let player: PlayerModel
+    public let recorder: RecorderModel
+    public let converter: ConverterModel
+
+    /// The row that is loaded in the player, playing or paused; `nil` whenever the player has no file loaded.
+    ///
+    /// A file that fails halfway through unloads itself, so the marker leaves the row at once and nothing advances.
+    public var nowPlayingID: Track.ID? {
+        player.currentURL == nil ? nil : playingTrackID
+    }
+
+    /// The row that was last started. It names the playing row only while the player has a file loaded, which is what
+    /// `nowPlayingID` checks. Previews set it, because their player and list do not share files.
+    var playingTrackID: Track.ID?
+
+    /// Whether the app has been told to quit. From then on nothing new is accepted that quitting could not finish: no
+    /// recording, no file added, no conversion queued.
+    private(set) var isTerminating = false
+
+    /// More than this many seconds into a track, Previous goes back to its start instead of to the track before.
+    private static let restartThreshold: TimeInterval = 3
+
+    @ObservationIgnored private let revealInFinder: @MainActor ([URL]) -> Void
+    /// The end of the chain of work the model started by itself: files added from outside the window and recordings.
+    /// Each piece waits for the one before it, so rows are added in the order they were asked for.
+    @ObservationIgnored private var pendingWork: Task<Void, Never>?
+
+    /// - Parameter reveal: What Show in Finder does with the files. A test passes a closure that writes them down.
+    public init(
+        library: LibraryStore,
+        player: PlayerModel,
+        recorder: RecorderModel,
+        converter: ConverterModel,
+        reveal: @escaping @MainActor ([URL]) -> Void = FinderReveal.reveal,
+    ) {
+        self.library = library
+        self.player = player
+        self.recorder = recorder
+        self.converter = converter
+        revealInFinder = reveal
+
+        // These closures live as long as the features' models do, and the features are owned by this one: they must not
+        // keep it alive.
+        player.onFinished = { [weak self] in
+            self?.trackDidFinish()
+        }
+        recorder.onWillStart = { [weak self] in
+            self?.player.pause()
+        }
+        recorder.onFinished = { [weak self] url in
+            self?.recordingDidFinish(at: url)
+        }
+    }
+
+    /// The model over the real engines and the real folders, or the folders named by `ROKUON_DATA_DIR`.
+    ///
+    /// Nothing in a test or a preview calls this: recording on it uses the microphone, and its list is the person's own.
+    public static func live() -> AppModel {
+        let library: LibraryStore
+        let recorder: RecorderModel
+        let converter: ConverterModel
+        switch DataLocations(environment: ProcessInfo.processInfo.environment) {
+        case .standard:
+            library = LibraryStore(persistence: standardPersistence())
+            recorder = RecorderModel.live()
+            converter = ConverterModel.live()
+        case .folder(let libraryFile, let recordings, let converted):
+            library = LibraryStore(persistence: FileLibraryPersistence(fileURL: libraryFile))
+            recorder = RecorderModel(
+                engine: CaptureRecordingEngine(),
+                ticker: TimerTicker(),
+                directory: { try RokuonDirectories.ensureDirectory(recordings) },
+                defaults: .standard,
+            )
+            converter = ConverterModel(
+                engine: AudioFileConversionEngine(),
+                fallbackDirectory: { try RokuonDirectories.ensureDirectory(converted) },
+            )
+        }
+        return AppModel(library: library, player: PlayerModel.live(), recorder: recorder, converter: converter)
+    }
+
+    /// The list in `~/Library/Application Support/Rokuon`. If that folder cannot be made the app still works, with a list
+    /// that is not kept, and says why in the log.
+    private static func standardPersistence() -> any LibraryPersistence {
+        do {
+            return try FileLibraryPersistence.standard()
+        } catch {
+            logger.error("Couldn't prepare the list's folder: \(String(describing: error), privacy: .public)")
+            return InMemoryLibraryPersistence()
+        }
+    }
+
+    // MARK: Launching
+
+    /// Loads the saved list. Safe to call while a file is being opened: adding a file waits for the saved list itself.
+    public func start() async {
+        await library.load()
+    }
+
+    // MARK: Playing
+
+    /// Whether the playback controls work. They do not while a recording is starting, under way or finishing, because
+    /// whatever played would be on the recording.
+    public var canControlPlayback: Bool {
+        !recorder.isBusy
+    }
+
+    /// Whether there is a playable track after the one that is loaded.
+    public var canGoNext: Bool {
+        guard let id = nowPlayingID else { return false }
+        return library.playableTrack(after: id) != nil
+    }
+
+    /// Whether Previous has anything to do: it restarts the track that is loaded when there is none before it.
+    public var canGoPrevious: Bool {
+        nowPlayingID != nil
+    }
+
+    /// Plays `track` from its start, replacing what played. A file that cannot be played stops playback and shows why;
+    /// the list looks at its files again then, so that a row whose file is gone is dimmed.
+    public func play(_ track: Track) {
+        guard canControlPlayback else { return }
+        playingTrackID = track.id
+        if !player.play(track.url) {
+            library.refreshAvailability()
+        }
+    }
+
+    /// Pauses what plays and resumes what is paused. With nothing loaded it plays the first selected row, or else the
+    /// first row whose file is there.
+    public func playPause() {
+        guard canControlPlayback else { return }
+        if player.isActive {
+            player.togglePlayPause()
+        } else if let track = library.selectedTracks.first ?? library.firstPlayableTrack {
+            play(track)
+        }
+    }
+
+    /// Plays the next playable track. On the last one it does nothing, and that one goes on playing.
+    public func next() {
+        guard canControlPlayback, let id = nowPlayingID, let next = library.playableTrack(after: id) else { return }
+        play(next)
+    }
+
+    /// More than three seconds into a track, or with no playable track before it, this goes back to the start of the
+    /// track. Otherwise it plays the playable track before it.
+    public func previous() {
+        guard canControlPlayback, let id = nowPlayingID else { return }
+        if player.currentTime > Self.restartThreshold {
+            player.restart()
+        } else if let previous = library.playableTrack(before: id) {
+            play(previous)
+        } else {
+            player.restart()
+        }
+    }
+
+    /// The track played to its end: the next playable one starts, and after the last one playback stays stopped. A file
+    /// that failed does not come here, so nothing starts after it.
+    private func trackDidFinish() {
+        guard let id = nowPlayingID, let next = library.playableTrack(after: id) else { return }
+        play(next)
+    }
+
+    // MARK: The list
+
+    /// Adds the audio files among `urls`, looking inside folders, and with `playFirst` starts the first of them. A file
+    /// that is already listed gets no second row, and is the one that plays if it comes first.
+    ///
+    /// It waits for the saved list to be read, so a file opened while the app is still starting joins the saved rows.
+    public func open(_ urls: [URL], playFirst: Bool) async {
+        guard !isTerminating else { return }
+        await add(urls, playFirst: playFirst)
+    }
+
+    /// `open(_:playFirst:)` for callers that cannot wait: the window's drop, the Open panel and the delegate. The work is
+    /// kept, so that quitting waits for it.
+    func openInBackground(_ urls: [URL], playFirst: Bool) {
+        guard !isTerminating else { return }
+        enqueue { [self] in
+            await add(urls, playFirst: playFirst)
+        }
+    }
+
+    /// The first row a batch touched is the first file opened: a new row if there is one, else one that was listed already.
+    private func add(_ urls: [URL], playFirst: Bool) async {
+        guard !urls.isEmpty else { return }
+        let result = await library.add(urls)
+        guard playFirst, let first = result.added.first ?? result.alreadyPresent.first else { return }
+        play(first)
+    }
+
+    /// Takes the rows off the list, and stops playback if one of them is loaded. The files are not touched.
+    public func remove(_ ids: Set<Track.ID>) {
+        if let playing = nowPlayingID, ids.contains(playing) {
+            player.stop()
+        }
+        library.remove(ids)
+    }
+
+    public func removeSelection() {
+        remove(library.selection)
+    }
+
+    // MARK: Converting and showing
+
+    /// Queues the files of `ids` for conversion, in list order. A row whose file is gone is left out.
+    public func convert(_ ids: Set<Track.ID>, to format: ConversionFormat) {
+        converter.convert(conversionSources(for: ids), to: format)
+    }
+
+    public func convertSelection(to format: ConversionFormat) {
+        convert(library.selection, to: format)
+    }
+
+    /// The files a Convert To menu for `ids` would convert: in list order, without the rows whose file is gone, and none
+    /// at all once the app is quitting. The menus hand these to the converter's own items, so they and `convert` agree.
+    func conversionSources(for ids: Set<Track.ID>) -> [URL] {
+        isTerminating ? [] : presentFiles(of: ids)
+    }
+
+    /// Shows the files of `ids` in Finder, in list order. A row whose file is gone has nothing to show.
+    public func reveal(_ ids: Set<Track.ID>) {
+        let urls = presentFiles(of: ids)
+        guard !urls.isEmpty else { return }
+        revealInFinder(urls)
+    }
+
+    public func revealSelection() {
+        reveal(library.selection)
+    }
+
+    private func presentFiles(of ids: Set<Track.ID>) -> [URL] {
+        library.tracks.filter { ids.contains($0.id) && !$0.isMissing }.map(\.url)
+    }
+
+    // MARK: Recording
+
+    /// Starts a recording when idle and stops it when recording, and returns once what was recorded is in the list.
+    /// Starting pauses playback, and the recording never starts it again.
+    public func toggleRecording() async {
+        guard !isTerminating else { return }
+        await recorder.toggle()
+        await waitForPendingWork()
+    }
+
+    /// A recording ended and its file has audio in it, whether the person stopped it or it was interrupted. It joins the
+    /// list, selected and in view, and does not play.
+    private func recordingDidFinish(at url: URL) {
+        enqueue { [self] in
+            await add([url], playFirst: false)
+        }
+    }
+
+    // MARK: Quitting
+
+    /// Gets the app ready to go: a recording that is under way is stopped and listed, a conversion is cancelled and its
+    /// half-written file removed, and the list is written. Nothing new is accepted from the moment this is called.
+    public func prepareForTermination() async {
+        isTerminating = true
+        await recorder.stop()
+        await waitForPendingWork()
+        converter.cancel()
+        await converter.waitUntilIdle()
+        library.flush()
+    }
+
+    // MARK: Work the model starts itself
+
+    /// Returns once everything started by `openInBackground` and by a finished recording has been added to the list.
+    /// Tests use it for the one case no public call covers: a recording that was interrupted.
+    func waitForPendingWork() async {
+        var last: Task<Void, Never>?
+        while let task = pendingWork, task != last {
+            last = task
+            await task.value
+        }
+    }
+
+    private func enqueue(_ work: @escaping () async -> Void) {
+        let previous = pendingWork
+        pendingWork = Task {
+            await previous?.value
+            await work()
+        }
+    }
+}

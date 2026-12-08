@@ -21,6 +21,16 @@ make run      # build the app and open it
 
 `make app` prints one line from Xcode that contains `warning: Metadata extraction skipped`. It is harmless and cannot be switched off from the project. Local builds are ad-hoc signed, so macOS may ask for microphone access again after a rebuild.
 
+## Trying the app without touching your own files
+
+`make run` opens the app on your own list and your own `~/Music/Rokuon` folder. To try it on a scratch folder instead, set `ROKUON_DATA_DIR` to an absolute path when you launch the app:
+
+```sh
+open --env ROKUON_DATA_DIR=/tmp/rokuon-data build/DerivedData/Build/Products/Debug/Rokuon.app
+```
+
+The list is then `/tmp/rokuon-data/library.json`, recordings go to `/tmp/rokuon-data/Recordings`, and a conversion that cannot save beside its source goes to `/tmp/rokuon-data/Converted`. The folders are made when the app first writes to them. Without the variable the app uses `~/Library/Application Support/Rokuon` and `~/Music/Rokuon`. The window's size and the recording options are kept in the app's normal preferences either way.
+
 ## Workflow
 
 1. Read the part of the [design spec](docs/superpowers/specs/2026-12-08-rokuon-v1-design.md) you are changing, and [docs/architecture.md](docs/architecture.md) if you add a module or wire features together.
