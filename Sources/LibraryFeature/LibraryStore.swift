@@ -100,13 +100,17 @@ public final class LibraryStore {
         selection.formIntersection(saved.map(\.id))
     }
 
-    /// Writing is a few kilobytes to one file, so it stays on the main actor: that keeps a late save and `flush()` in
-    /// order, which a write on another thread could not promise.
+    /// Writing is one file of about 1.8 KB for every track, nearly all of it the track's bookmark: a thousand tracks are
+    /// 1.8 MB and take about 5 ms. That is short enough for the main actor, and staying there keeps a late save and
+    /// `flush()` in order, which a write on another thread could not promise.
     private func scheduleSave() {
         pendingSave?.cancel()
         pendingSave = Task { [weak self, saveDelay] in
             do {
                 try await Task.sleep(for: saveDelay)
+                // A newer change cancels this save. When that comes just as the wait is over, the sleep returns all the
+                // same, and writing now would cut the newer save's wait short.
+                try Task.checkCancellation()
             } catch {
                 return
             }
