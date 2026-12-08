@@ -47,12 +47,15 @@ public enum Fonts {
         }
     }
 
+    /// Where the bundled file of a face is, or `nil` when the bundle does not have it.
+    static func bundledURL(for weight: PoppinsWeight) -> URL? {
+        Bundle.module.url(forResource: weight.rawValue, withExtension: "ttf", subdirectory: "Fonts")
+    }
+
     private static func registerPoppins() -> Bool {
         var allAvailable = true
         for weight in PoppinsWeight.allCases {
-            guard
-                let url = Bundle.module.url(forResource: weight.rawValue, withExtension: "ttf", subdirectory: "Fonts")
-            else {
+            guard let url = bundledURL(for: weight) else {
                 logger.error("Font file \(weight.rawValue, privacy: .public).ttf is missing; using the system font")
                 allAvailable = false
                 continue

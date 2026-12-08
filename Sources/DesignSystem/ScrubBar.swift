@@ -12,6 +12,23 @@ public nonisolated enum ScrubMath {
     }
 }
 
+/// What a drag across the bar means: the thumb follows it while it lasts and the seek happens when it ends. A disabled
+/// bar ignores it, so it never moves its thumb and never seeks, even when it is disabled in the middle of a drag.
+struct ScrubDrag: Equatable {
+    /// Where the drag has the thumb, from 0 to 1, or `nil` when nobody is dragging.
+    private(set) var fraction: Double?
+
+    mutating func changed(toX x: CGFloat, width: CGFloat, isEnabled: Bool) {
+        fraction = isEnabled ? ScrubBarTrack.fraction(atX: x, width: width) : nil
+    }
+
+    /// Ends the drag and says where to seek, or `nil` when there is nothing to seek to.
+    mutating func ended(atX x: CGFloat, width: CGFloat, isEnabled: Bool) -> Double? {
+        fraction = nil
+        return isEnabled ? ScrubBarTrack.fraction(atX: x, width: width) : nil
+    }
+}
+
 /// A capsule scrub bar with a round thumb, for seeking through a track.
 ///
 /// It shows `progress` (0 to 1). While it is being dragged it shows the drag position instead and the model hears
@@ -24,7 +41,7 @@ public struct ScrubBar: View {
     private let progress: Double
     private let valueText: String?
     private let onSeek: (Double) -> Void
-    @State private var dragFraction: Double?
+    @State private var drag = ScrubDrag()
     @State private var isHovered = false
     @FocusState private var isFocused: Bool
     @Environment(\.isEnabled) private var isEnabled
@@ -38,8 +55,8 @@ public struct ScrubBar: View {
     public var body: some View {
         GeometryReader { proxy in
             ScrubBarTrack(
-                fraction: dragFraction ?? progress,
-                isActive: isHovered || dragFraction != nil,
+                fraction: drag.fraction ?? progress,
+                isActive: isHovered || drag.fraction != nil,
                 isFocused: isFocused && isEnabled,
                 isEnabled: isEnabled,
             )
@@ -47,11 +64,11 @@ public struct ScrubBar: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
-                        dragFraction = ScrubBarTrack.fraction(atX: value.location.x, width: proxy.size.width)
+                        drag.changed(toX: value.location.x, width: proxy.size.width, isEnabled: isEnabled)
                     }
                     .onEnded { value in
-                        dragFraction = nil
-                        onSeek(ScrubBarTrack.fraction(atX: value.location.x, width: proxy.size.width))
+                        let target = drag.ended(atX: value.location.x, width: proxy.size.width, isEnabled: isEnabled)
+                        if let target { onSeek(target) }
                     }
             )
         }

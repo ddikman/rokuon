@@ -1,7 +1,11 @@
 import SwiftUI
 
-/// The pure part of the block meter: how many blocks a level lights, and which of them mean clipping.
+/// The pure part of the block meter: how many blocks a level lights, which of them mean clipping and which colour each
+/// lit block is drawn in.
 public nonisolated enum BlockMeterMath {
+    /// How many blocks at the loud end mean clipping.
+    private static let clipBlockCount = 2
+
     /// The number of blocks lit by `level`, from 0 (none) to 1 (all of `blocks`), rounded to the nearest block.
     /// A level outside 0...1 is clamped, and one that is not a number lights nothing.
     public static func litBlocks(level: Float, blocks: Int) -> Int {
@@ -12,29 +16,42 @@ public nonisolated enum BlockMeterMath {
 
     /// Whether the block at `index` (0 is the quietest) is one of the last two, which turn coral when lit.
     public static func isClipBlock(index: Int, blocks: Int) -> Bool {
-        index >= max(blocks - 2, 0) && index < blocks
+        index >= firstClipBlock(blocks: blocks) && index < blocks
+    }
+
+    /// The lit blocks in the two colours they are drawn in: lime from the quiet end up to the clip blocks, and coral
+    /// for the lit clip blocks. Empty ranges for a level of 0, for a count of blocks that is not positive.
+    static func litRanges(level: Float, blocks: Int) -> (accent: Range<Int>, clip: Range<Int>) {
+        let lit = litBlocks(level: level, blocks: blocks)
+        let clipStart = firstClipBlock(blocks: blocks)
+        return (0..<min(lit, clipStart), clipStart..<max(lit, clipStart))
+    }
+
+    /// The index of the first clip block. A meter with fewer blocks than that has nothing but clip blocks.
+    private static func firstClipBlock(blocks: Int) -> Int {
+        max(blocks - clipBlockCount, 0)
     }
 }
 
 /// A row of square blocks that light up with the input level: lime, and coral for the last two when the level clips.
 ///
-/// It fills the width it is given and is as tall as one block. `level` runs from 0 to 1.
+/// It fills the width it is given and is as tall as one block. `level` runs from 0 to 1, and a number of blocks below
+/// zero is taken as zero, which draws nothing.
 public struct BlockMeter: View {
     private let level: Float
     private let blocks: Int
 
     public init(level: Float, blocks: Int = 24) {
         self.level = level
-        self.blocks = blocks
+        self.blocks = max(blocks, 0)
     }
 
     public var body: some View {
-        let lit = BlockMeterMath.litBlocks(level: level, blocks: blocks)
-        let clipStart = max(blocks - 2, 0)
+        let lit = BlockMeterMath.litRanges(level: level, blocks: blocks)
         ZStack {
             MeterBlocksShape(blocks: blocks, range: 0..<blocks).fill(Theme.Palette.hairline)
-            MeterBlocksShape(blocks: blocks, range: 0..<min(lit, clipStart)).fill(Theme.Palette.accent)
-            MeterBlocksShape(blocks: blocks, range: clipStart..<max(lit, clipStart)).fill(Theme.Palette.recording)
+            MeterBlocksShape(blocks: blocks, range: lit.accent).fill(Theme.Palette.accent)
+            MeterBlocksShape(blocks: blocks, range: lit.clip).fill(Theme.Palette.recording)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Input level")

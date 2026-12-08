@@ -1,7 +1,14 @@
 import SwiftUI
 
 /// A faint grid of hairlines that fills the space it is given, like the one behind the Greycastle hero.
+///
+/// The lines are the `hairline` colour at 60 % opacity. Spec 4.2 asks for a faint grid, and the grid sits behind the
+/// header's text and controls, whose outlines use the colour at full strength: at full strength the grid would be as
+/// loud as they are.
 public struct GridBackground: View {
+    /// How much of the hairline colour the lines keep.
+    private static let lineOpacity = 0.6
+
     private let cell: CGFloat
 
     public init(cell: CGFloat = 24) {
@@ -11,7 +18,7 @@ public struct GridBackground: View {
     public var body: some View {
         GridLinesShape(cell: cell)
             .stroke(Theme.Palette.hairline, lineWidth: 1)
-            .opacity(0.6)
+            .opacity(Self.lineOpacity)
             .accessibilityHidden(true)
     }
 }

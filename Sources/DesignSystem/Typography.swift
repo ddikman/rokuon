@@ -23,7 +23,7 @@ public nonisolated enum RokuonTextStyle: CaseIterable, Sendable {
 
 nonisolated extension RokuonTextStyle {
     /// How a style's glyphs are drawn.
-    enum Face: Sendable {
+    enum Face: Sendable, Equatable {
         case poppins(PoppinsWeight)
         case monospaced
     }
