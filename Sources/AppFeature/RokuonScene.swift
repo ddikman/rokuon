@@ -1,31 +1,36 @@
+import DesignSystem
 import SwiftUI
 
-/// The app's single window: hidden title bar, always dark, 400×640 by default and 360×480 at the smallest.
+/// The app's one window: its chrome, the model it shows, and the menus.
 ///
-/// The content is a placeholder until the features are composed here. The window chrome below is proven and
-/// should stay as it is when the content is replaced.
+/// `@main` owns the delegate, because `@NSApplicationDelegateAdaptor` only works there, and hands it in. The scene hands
+/// the delegate the model once the window has appeared, so that files Finder opened before that are played.
 public struct RokuonScene: Scene {
-    // Placeholder `#0A0A04` (the spec's `background` token). DesignSystem has no tokens yet; once it has,
-    // replace this with `Theme.Palette.background` instead of keeping a literal colour in feature code.
-    private static let background = Color(red: 0x0A / 255, green: 0x0A / 255, blue: 0x04 / 255)
+    private let appDelegate: AppDelegate
+    @State private var model = AppModel.live()
 
-    public init() {}
+    public init(appDelegate: AppDelegate) {
+        Fonts.registerIfNeeded()
+        self.appDelegate = appDelegate
+    }
 
     public var body: some Scene {
         Window("Rokuon", id: "main") {
-            Text("Rokuon")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // With `.hiddenTitleBar` SwiftUI still adds the title-bar inset to the window's minimum height, so a
-                // 480 pt minimum is `minHeight: 480 - 32`. Measured: 32 pt in the Xcode-built app, which links a
-                // current SDK (27.2 when this was measured). A host linked against an older SDK, such as a bare
-                // `swift build` binary, gets 28 pt.
+            RootView(model: model)
+                // The hidden title bar still adds 32 pt to the window's minimum height, so a 480 pt window asks for 448.
                 .frame(minWidth: 360, minHeight: 480 - 32)
-                .containerBackground(Self.background, for: .window)
+                .containerBackground(Theme.Palette.background, for: .window)
+                // Always dark, and so are the popovers and menus that belong to the window.
                 .preferredColorScheme(.dark)
+                .onAppear {
+                    appDelegate.attach(model)
+                }
         }
         .windowStyle(.hiddenTitleBar)
-        .windowBackgroundDragBehavior(.enabled)
         .defaultSize(width: 400, height: 640)
         .windowResizability(.contentMinSize)
+        .commands {
+            RokuonCommands(model: model)
+        }
     }
 }
