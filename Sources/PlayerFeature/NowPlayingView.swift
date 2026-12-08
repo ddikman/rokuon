@@ -42,12 +42,14 @@ public struct NowPlayingView: View {
             .truncationMode(.middle)
     }
 
-    /// `MP3 · 44.1 kHz · Stereo`. Without a file the line is blank but keeps its height, so the controls below do not
-    /// move when a file starts or stops.
+    /// `MP3 · 44.1 kHz · Stereo`. Without a header, which is the case for a moment after a file starts, the line is
+    /// blank but keeps its height, so the controls below do not move when a file starts or stops. A blank line is
+    /// nothing for VoiceOver to stop at.
     private var metaLine: some View {
         Text(model.info?.summary ?? " ")
             .rokuonText(.caption, color: Theme.Palette.textMuted)
             .lineLimit(1)
+            .accessibilityHidden(model.info == nil)
     }
 
     private var scrubBar: some View {
