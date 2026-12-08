@@ -9,13 +9,14 @@
 // 1024 px one, so the small sizes stay crisp. The output is the same on every run: nothing in it depends on the clock
 // or on chance.
 //
-// The look follows the app: a near-black tile with a thin edge, white blocks with the rounded corners of the app's
-// pixel blobs, and one lime dot. The colours are the DesignSystem tokens `background`, `hairline`, `textPrimary` and
-// `accent`, which a script cannot import.
+// The look follows the app: a near-black tile with a thin edge, and bars with the rounded corners of the app's pixel
+// blobs. The colours are the DesignSystem tokens `background`, `hairline`, `textPrimary` and `accent`, which a script
+// cannot import.
 //
-// The blocks stand in four columns that rise by one block each: level bars, with the lime dot where the first bars
-// leave room for it, like the recording light of a recorder. The bars are kept apart by a narrow gap instead of
-// merging into one staircase blob, because merged they read as stairs and not as a level meter.
+// The bars are an audio waveform: seven of uneven height, each centred on the middle of the tile so that it reaches
+// as far above it as below. That centring is what makes them read as sound; bars standing on one baseline read as a
+// chart. The first three are lime and the rest white, the way the scrub bar fills the part of a track that has
+// played, so the accent shows how far playback has got instead of standing apart from the waveform.
 
 import CoreGraphics
 import Foundation
@@ -56,25 +57,27 @@ enum Design {
     static let tileColor = HexColor(0x0A0A04)
     static let edgeColor = HexColor(0x43423B)
     static let barColor = HexColor(0xFFFFFF)
-    static let dotColor = HexColor(0xBAEE2B)
+    static let playedBarColor = HexColor(0xBAEE2B)
 
-    /// The side of one block, which is also the width of a bar. At 32 px, where one pixel is 32 points, a block is
-    /// four whole pixels and the gap between bars one.
-    static let block: CGFloat = 128
+    /// The width of one bar and of the gap between two. At 32 px, where one pixel is 32 points, a bar is two whole
+    /// pixels and a gap one.
+    static let barWidth: CGFloat = 64
     static let gap: CGFloat = 32
-    /// The corner radius as a fraction of a block, the same as the app's pixel blobs.
+    /// The corner radius as a fraction of a bar's width, the same as the app's pixel blobs. Fully round ends would
+    /// look like any waveform symbol, and at 32 px they fade to grey where each bar ends.
     static let cornerRatio: CGFloat = 0.25
-    /// How many blocks tall each bar is, from left to right. A bar is a stack of blocks, which the rules of the app's
-    /// pixel blobs merge into one rounded rectangle, so each is drawn as a rounded rectangle.
-    static let barHeights = [1, 2, 3, 4]
-
-    /// The top left corner of the art, and the diameter of the record dot that sits there.
+    /// How tall each bar is, from left to right: a rise, a dip, a taller peak and a fall. Uneven, as speech and music
+    /// are; an even slope would read as a level meter again.
     ///
-    /// These land every block edge on a whole pixel at 32 px. Centring the art exactly would put them on half pixels
-    /// and blur every bar there. The tall bar on the right is heavier than the dot on the left, so a little to the
-    /// left is also where the art looks centred.
-    static let artOrigin = CGPoint(x: 192, y: 256)
-    static let dotDiameter: CGFloat = 224
+    /// Each height is a whole multiple of 64 points, so the half above the middle and the half below both end on a
+    /// whole pixel at 32 px.
+    static let barHeights: [CGFloat] = [128, 320, 512, 384, 576, 320, 192]
+    /// How many bars, counted from the left, have played and are lime.
+    static let playedBars = 3
+
+    /// The middle of the canvas, which the waveform is centred on both ways. Seven bars and six gaps are 640 points
+    /// wide, so the art runs from 192 to 832 and every bar edge lands on a whole pixel at 32 px.
+    static let center = CGPoint(x: 512, y: 512)
 }
 
 // MARK: - Shapes
@@ -144,19 +147,19 @@ enum Shapes {
         return path
     }
 
-    /// The rising bars: one rounded rectangle per entry of `Design.barHeights`, all standing on one baseline.
-    static func bars() -> CGPath {
+    /// The waveform's bars that have played, or the ones that have not. Each entry of `Design.barHeights` is one
+    /// rounded rectangle centred on `Design.center.y`, and the row of them is centred on `Design.center.x`.
+    static func bars(played: Bool) -> CGPath {
         let path = CGMutablePath()
-        let tallest = CGFloat(Design.barHeights.max() ?? 0) * Design.block
-        let baseline = Design.artOrigin.y + tallest
-        let radius = Design.block * Design.cornerRatio
-        for (index, blocks) in Design.barHeights.enumerated() {
-            let height = CGFloat(blocks) * Design.block
+        let count = CGFloat(Design.barHeights.count)
+        let left = Design.center.x - (count * Design.barWidth + (count - 1) * Design.gap) / 2
+        let radius = Design.barWidth * Design.cornerRatio
+        for (index, height) in Design.barHeights.enumerated() where (index < Design.playedBars) == played {
             path.addRoundedRect(
                 in: CGRect(
-                    x: Design.artOrigin.x + CGFloat(index) * (Design.block + Design.gap),
-                    y: baseline - height,
-                    width: Design.block,
+                    x: left + CGFloat(index) * (Design.barWidth + Design.gap),
+                    y: Design.center.y - height / 2,
+                    width: Design.barWidth,
                     height: height,
                 ),
                 cornerWidth: radius,
@@ -164,19 +167,6 @@ enum Shapes {
             )
         }
         return path
-    }
-
-    /// The record dot, level with the top of the tallest bar and with the left side of the first.
-    static func dot() -> CGPath {
-        CGPath(
-            ellipseIn: CGRect(
-                x: Design.artOrigin.x,
-                y: Design.artOrigin.y,
-                width: Design.dotDiameter,
-                height: Design.dotDiameter,
-            ),
-            transform: nil,
-        )
     }
 }
 
@@ -245,12 +235,12 @@ enum Icon {
         context.setLineWidth(Design.edgeWidth)
         context.strokePath()
 
-        context.addPath(Shapes.bars())
-        context.setFillColor(Design.barColor.cgColor)
+        context.addPath(Shapes.bars(played: true))
+        context.setFillColor(Design.playedBarColor.cgColor)
         context.fillPath()
 
-        context.addPath(Shapes.dot())
-        context.setFillColor(Design.dotColor.cgColor)
+        context.addPath(Shapes.bars(played: false))
+        context.setFillColor(Design.barColor.cgColor)
         context.fillPath()
 
         guard let image = context.makeImage() else {
