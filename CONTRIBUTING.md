@@ -49,13 +49,23 @@ ROKUON_MIC_TESTS=1 swift test
 
 macOS asks your terminal for microphone access the first time.
 
+To run one suite or one test, name it: `swift test --filter LibraryStoreTests`.
+
+## Logs
+
+The app writes to the unified log under the subsystem `se.greycastle.rokuon`, with one category per module. To follow it while the app runs:
+
+```sh
+log stream --level debug --predicate 'subsystem == "se.greycastle.rokuon"'
+```
+
 ## Changing the Xcode project
 
 Edit `App/project.yml`, run `make project`, and commit the regenerated `App/Rokuon.xcodeproj` and `App/Info.plist` together with it. Never hand-edit the generated files. The committed files were generated with XcodeGen 2.49.0. Right after a commit, `make project && git status --short App` should print nothing, but only in a checkout folder named `rokuon`: `project.pbxproj` records the folder's name in two lines, so in a differently named folder `make project` rewrites exactly those two lines. Leave them as `rokuon` when you commit; no XcodeGen setting avoids this.
 
 ## Signing
 
-Builds are ad-hoc signed by default (`App/Config/Base.xcconfig`). To sign with your own Apple Developer team, copy `App/Config/Local.xcconfig.example` to `App/Config/Local.xcconfig`, which is git-ignored, and fill in your team. The example signs with `Developer ID Application`, which needs `CODE_SIGN_STYLE = Manual`; for development builds use `CODE_SIGN_STYLE = Automatic` with `CODE_SIGN_IDENTITY = Apple Development` instead. Xcode fails the build with "conflicting provisioning settings" for any other pairing. Keep signing settings out of the `settings:` block in `project.yml`: they would override the xcconfig. Releases are signed with Developer ID and notarised by `scripts/release.sh`; [docs/releasing.md](docs/releasing.md) has the one-time setup and the steps.
+Builds are ad-hoc signed by default (`App/Config/Base.xcconfig`). To sign with your own Apple Developer team, copy `App/Config/Local.xcconfig.example` to `App/Config/Local.xcconfig`, which is git-ignored, and fill in your team. The example signs with `Developer ID Application`, which needs `CODE_SIGN_STYLE = Manual`; for development builds use `CODE_SIGN_STYLE = Automatic` with `CODE_SIGN_IDENTITY = Apple Development` instead. The two settings must go together: with `CODE_SIGN_STYLE = Automatic` and `Developer ID Application`, Xcode fails the build with "conflicting provisioning settings". Keep signing settings out of the `settings:` block in `project.yml`: they would override the xcconfig. Releases are signed with Developer ID and notarised by `scripts/release.sh`; [docs/releasing.md](docs/releasing.md) has the one-time setup and the steps.
 
 ## Pull requests
 

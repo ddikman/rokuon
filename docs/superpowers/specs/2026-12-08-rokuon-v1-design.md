@@ -286,7 +286,9 @@ Rules:
   are thin and read the model.
 - **Seams**: hardware and I/O sit behind a protocol per feature (`PlaybackEngine`,
   `RecordingEngine`, `ConversionEngine`, `LibraryPersistence`) with a live implementation and
-  a public fake. Dependencies are passed through initialisers with live defaults. No
+  a public fake. Dependencies are passed through initialisers. An initialiser takes its
+  engine explicitly, and a `live()` factory on the model supplies the real one **[call]**, so
+  a test or a preview cannot get a real player or microphone by leaving an argument out. No
   singletons, no global mutable state.
 - **Concurrency**: Swift 6 language mode. UI modules default to main-actor isolation; pure
   data types and background work are explicitly `nonisolated` and `Sendable`. Long work
@@ -326,7 +328,9 @@ Poppins is bundled.
 Added while building, from review findings: capsules have circular ends (4.1); a recording
 is mono or stereo, and M4A falls back to the highest bit rate the encoder accepts at low
 sample rates (3.3); a conversion uses a sample rate and bit rate the format can hold, refuses
-more than two channels for M4A, Apple Lossless and FLAC, and reads every output back (3.4).
+more than two channels for M4A, Apple Lossless and FLAC, and reads every output back (3.4);
+a model's initialiser has no live default, and a `live()` factory supplies the real engine
+(5.3).
 
 ## 8. Later
 

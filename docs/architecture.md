@@ -63,7 +63,7 @@ When two features seem to need each other's types, pass a `URL`, a value from `R
 
 **State.** One `@Observable` main-actor model per feature (`LibraryStore`, `PlayerModel`, `RecorderModel`, `ConverterModel`) plus `AppModel` for coordination. Views are thin: they read the model and call its methods.
 
-**Seams.** Hardware and I/O sit behind a protocol per feature (`PlaybackEngine`, `RecordingEngine`, `ConversionEngine`, `LibraryPersistence`), each with a live implementation and a `public` fake. Dependencies arrive through initialisers with live defaults. There are no singletons and no global mutable state.
+**Seams.** Hardware and I/O sit behind a protocol per feature (`PlaybackEngine`, `RecordingEngine`, `ConversionEngine`, `LibraryPersistence`), each with a live implementation and a `public` fake. Dependencies arrive through initialisers. An initialiser takes its engine explicitly, with no default, so a test or a preview cannot get a real player or microphone by leaving an argument out; each model's `live()` factory supplies the real engine, and `AppModel.live()` is the only caller. There are no singletons and no global mutable state.
 
 **Concurrency.** Swift 6 language mode, with the upcoming features `NonisolatedNonsendingByDefault` and `InferIsolatedConformances` enabled on every target. UI modules and their test targets are main-actor by default (`.defaultIsolation(MainActor.self)`); `RokuonCore`, `RokuonTestSupport` and `RokuonCoreTests` are not. Pure data types and background work are explicitly `nonisolated` and `Sendable`.
 `NonisolatedNonsendingByDefault` makes a `nonisolated async` function run on its caller's actor, so heavy work (probing files, conversion, starting and stopping capture) is marked `@concurrent` to leave the main actor. Long work honours cancellation. AVFoundation calls its delegates on its own queue: mark those methods `nonisolated` and hop to the main actor explicitly.
@@ -85,7 +85,7 @@ AVFoundation's audio classes raise Objective-C exceptions, which Swift cannot ca
 
 Nobody reviewing a change can see a screen, so `PreviewRenderer` renders named scenes to PNG: `make previews` writes `.build/previews/<scene>.png`, and `swift run PreviewRenderer .build/previews <filter>` renders only scenes whose name contains the filter. Open the PNGs with an image viewer or the Read tool.
 
-Each feature registers its scenes in `Sources/PreviewRenderer/Scenes+<Feature>.swift`, built from its preview factory (the model in each visual state, backed by fakes). Scenes render in a never-shown window forced to dark appearance at 2x, so the output does not depend on the display or the system appearance. Because that window is never key, anything that depends on the window being active, such as the accent-coloured list selection, renders in its inactive style. CI does not run the renderer: it needs a window-server session, which a headless runner may not have.
+Each feature lists its scenes in `Sources/PreviewRenderer/Scenes+<Feature>.swift`, built from its preview factory (the model in each visual state, backed by fakes), and `SceneRegistry.all` joins the lists: a list that is not in it never renders. Scenes render in a never-shown window forced to dark appearance at 2x, so the output does not depend on the display or the system appearance. Because that window is never key, anything that depends on the window being active, such as the accent-coloured list selection, renders in its inactive style. CI does not run the renderer: it needs a window-server session, which a headless runner may not have.
 
 ## Adding a feature slice
 
@@ -96,6 +96,6 @@ A slice is a feature module end to end. Work in this order; it is done when the 
 3. **Lay out the folder** `Sources/<Feature>Feature/` with files side by side, named for what they are: the engine protocol, the live engine, the `public` fake, the model, the views and the preview factory. No `Models/`, `Views/` or `Services/` folders.
 4. **Write the model tests first**, against the fake engine, and watch them go red. Then write the model until they pass. Test the live engine only where it needs no hardware, against real files in a temporary directory.
 5. **Build the views** from `DesignSystem` tokens and controls. Give every interactive control an accessibility label and honour Reduce Motion.
-6. **Add the scenes**: `Scenes+<Feature>.swift` in `PreviewRenderer`. Run `make previews`, look at the PNGs and fix what looks wrong.
-7. **Wire it in `AppFeature`**: construct the live engine in `AppModel.live()` and the fake in `AppModel.preview(_:)`, connect the closures, add menu commands, and test the cross-feature behaviour in `AppFeatureTests`.
+6. **Add the scenes**: `Scenes+<Feature>.swift` in `PreviewRenderer`, and add its list to `SceneRegistry.all`. Run `make previews`, look at the PNGs and fix what looks wrong.
+7. **Wire it in `AppFeature`**: give the model a `live()` factory that builds it with the real engine, call it in `AppModel.live()` and the model's preview factory in `AppModel.preview(_:)`, connect the closures, add menu commands, and test the cross-feature behaviour in `AppFeatureTests`.
 8. **Finish**: run `make lint && make build && make test && make app`, update this file if the structure changed, and commit with a Conventional message whose scope is the lower-case feature word, such as `feat(library): ...`.

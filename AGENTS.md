@@ -54,7 +54,7 @@ Features meet only in `AppFeature`, by passing `URL`s and closures; they never i
 | Behaviour of one feature | that feature's folder; files sit side by side and are named for what they are (`LibraryStore.swift`, `TrackRow.swift`), never in `Models/`, `Views/` or `Services/` |
 | Behaviour that crosses features (play next on finish, recording pauses playback, menus, window, file opens) | `AppFeature` |
 | A test fixture or helper | `RokuonTestSupport` |
-| A UI scene to review | `Sources/PreviewRenderer/Scenes+<Feature>.swift` |
+| A UI scene to review | `Sources/PreviewRenderer/Scenes+<Feature>.swift` (a new feature's list also goes into `SceneRegistry.all`) |
 | An Info.plist key or build setting | `App/project.yml`, then `make project` (entitlements: `App/Rokuon.entitlements`) |
 | A build, asset or release script | `scripts/` (`make lint` checks the Swift there too) |
 
@@ -64,19 +64,19 @@ Each feature folder holds, side by side:
 
 1. One `@Observable` main-actor model (`LibraryStore`, `PlayerModel`, `RecorderModel`, `ConverterModel`). Views are thin and read it.
 2. A protocol, the seam over hardware and I/O (`PlaybackEngine`, `RecordingEngine`, `ConversionEngine`, `LibraryPersistence`).
-3. The live engine behind the seam, passed to the model's initialiser as a default. Dependencies arrive through initialisers; there are no singletons and no global mutable state.
+3. The live engine behind the seam. The model's initialiser takes its engine explicitly, with no default, so a test or a preview cannot get the real one by leaving an argument out. A `live()` factory on the model (`PlayerModel.live()`) supplies the real engine, and only `AppModel.live()` calls it. `LibraryStore` has no factory: `AppModel` chooses its persistence. Dependencies arrive through initialisers; there are no singletons and no global mutable state.
 4. A `public` fake of the seam (`FakePlaybackEngine`) for tests, previews and `AppFeature`.
 5. Views, built from `DesignSystem` only.
 6. A public preview factory that builds the model in each visual state from fakes.
-7. Its scenes, registered in `Sources/PreviewRenderer/Scenes+<Feature>.swift`.
+7. Its scenes, listed in `Sources/PreviewRenderer/Scenes+<Feature>.swift`. `SceneRegistry.all` joins the features' lists; a list that is not in it never renders.
 
 ## Tests
 
 - Swift Testing only: `import Testing`, `@Test`, `#expect`. Write the test first and watch it go red.
 - Drive models through their public API with fakes at the seams. Test engines that need no hardware against real files in a temporary directory (`TemporaryDirectory`, `ToneFile`) and remove it afterwards.
 - Touch only the repo and your own temporary directory: no microphone, network, `~/Music` or `~/Library`, and no audible sound. The one real-microphone test runs only with `ROKUON_MIC_TESTS=1`; agents never set it.
-- Preferences in a test go in a `UserDefaults` suite named by a path inside the test's temporary directory (`RecorderModelHarness`). A plain suite name leaves a file in `~/Library/Preferences`.
-- Time comes from an injected clock or `Ticker` (`ManualTicker` in tests). `sleep` has no place in a test.
+- Preferences in a test go in a `UserDefaults` suite named by a path inside the test's temporary directory (`Harness` in `RecorderModelHarness.swift`, `AppHarness`). A plain suite name leaves a file in `~/Library/Preferences`.
+- Time comes from an injected clock or `Ticker` (`ManualTicker` in tests). A test never sleeps for a fixed time. Where nothing can be injected, it waits on a condition in short slices with a stated bound: the list's save delay (`becomesTrue` in `LibraryStoreTests`) and the view tests that turn the run loop (`LibraryViewTests`, `RootViewKeyTests`). The opt-in microphone test records for one real second.
 - Tests run in parallel on a thread pool as wide as the machine has cores (three on CI). A test that blocks a pool thread from async code (a semaphore wait, `Thread.sleep`) can hang the whole run. Where a blocking gate is the only way (`GatedPersistence`), put those tests in one `@Suite(.serialized)` so only one thread is ever parked.
 - UI modules' test targets are main-actor by default, so tests call UI code directly.
 - Test output stays clean: no warnings, no stray prints.
@@ -84,7 +84,7 @@ Each feature folder holds, side by side:
 ## UI
 
 - The UI is always dark. Colours, spacing, radii and fonts come from `DesignSystem` tokens; feature code holds no literal colours or font names. Style every control from tokens so no system blue, gradient or shadow shows.
-- Every interactive control has an accessibility label and works from the keyboard. Animations are skipped when Reduce Motion is on.
+- Every interactive control has an accessibility label and works from the keyboard. Animations are skipped when Reduce Motion is on. No test checks these, so read the views you touched for both.
 - Render and look: after any UI change run `make previews`, open the PNGs for your scenes with the Read tool, and fix what looks wrong before you report. A UI task is not done until you have looked at it. An offscreen window is never key, so active-selection styling renders inactive.
 
 ## Code
