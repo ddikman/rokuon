@@ -56,8 +56,9 @@ nonisolated extension ControlState {
         isEnabled && (isHovered || isPressed) ? Theme.Palette.textMuted : Theme.Palette.hairline
     }
 
-    /// The colour of text and icons on an outlined control.
-    var outlinedContent: Color {
-        isEnabled ? Theme.Palette.textPrimary : Theme.Palette.textDisabled
+    /// The colour of text and icons on an outlined control: white, or `base` for a control that carries a colour of
+    /// its own, such as the idle record button's dot. Muted when disabled, whatever the colour.
+    func outlinedContent(_ base: Color = Theme.Palette.textPrimary) -> Color {
+        isEnabled ? base : Theme.Palette.textDisabled
     }
 }

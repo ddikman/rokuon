@@ -4,6 +4,11 @@ import SwiftUI
 public nonisolated struct PixelCell: Hashable, Sendable {
     public let column: Int
     public let row: Int
+
+    public init(column: Int, row: Int) {
+        self.column = column
+        self.row = row
+    }
 }
 
 /// The pure part of the pixel glyph: reading a drawing written as text.

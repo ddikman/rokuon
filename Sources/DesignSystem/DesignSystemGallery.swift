@@ -270,7 +270,8 @@ private struct ButtonsSection: View {
     private static let sizeRows: [(kind: CircleIconButton.Kind, symbol: String, label: String)] = [
         (.plain, "forward.fill", "Next"),
         (.accent, "play.fill", "Play"),
-        (.recording, "circle.fill", "Record"),
+        (.recording, "stop.fill", "Stop"),
+        (.recordingOutline, "circle.fill", "Record"),
     ]
 
     private let states: [(name: String, state: ControlState?)] = [
@@ -289,17 +290,21 @@ private struct ButtonsSection: View {
                 pillRow("Recording", kind: .recording, title: "Stop", symbol: "stop.fill")
                 circleRow("Round", kind: .plain, symbol: "forward.fill", label: "Next")
                 circleRow("Round accent", kind: .accent, symbol: "play.fill", label: "Play")
-                circleRow("Round recording", kind: .recording, symbol: "circle.fill", label: "Record")
+                circleRow("Round recording", kind: .recording, symbol: "stop.fill", label: "Stop")
+                circleRow("Round recording outline", kind: .recordingOutline, symbol: "circle.fill", label: "Record")
             }
-            HStack(alignment: .bottom, spacing: Theme.Spacing.xl) {
-                ForEach(Self.sizeRows, id: \.symbol) { row in
-                    HStack(alignment: .bottom, spacing: Theme.Spacing.m) {
-                        ForEach([CircleIconButton.Size.small, .regular, .large], id: \.self) { size in
-                            CircleIconButton(systemImage: row.symbol, label: row.label, size: size, kind: row.kind) {}
+            VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                HStack(alignment: .bottom, spacing: Theme.Spacing.xl) {
+                    ForEach(Self.sizeRows, id: \.symbol) { row in
+                        HStack(alignment: .bottom, spacing: Theme.Spacing.m) {
+                            ForEach([CircleIconButton.Size.small, .regular, .large], id: \.self) { size in
+                                CircleIconButton(systemImage: row.symbol, label: row.label, size: size, kind: row.kind)
+                                {}
+                            }
                         }
                     }
                 }
-                Caption("28 · 36 · 56 pt")
+                Caption("small 28 · regular 36 · large 56 pt")
             }
         }
     }

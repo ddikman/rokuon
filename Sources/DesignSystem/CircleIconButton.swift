@@ -2,8 +2,10 @@ import SwiftUI
 
 /// A round button with just an SF Symbol, so it always needs a `label` for VoiceOver and the tooltip.
 ///
-/// `plain` is an outlined circle, `accent` the lime one (the big play button) and `recording` the coral one. Like
-/// `PillButton`, it has a hover, pressed and disabled look and a lime focus ring. Disable one with `.disabled(_:)`.
+/// `plain` is an outlined circle, `accent` the lime one (the big play button) and `recording` the coral one.
+/// `recordingOutline` is the idle record button: the plain ring with its symbol in the recording colour, so a
+/// `circle.fill` symbol reads as a record dot. Like `PillButton`, it has a hover, pressed and disabled look and a lime
+/// focus ring. Disable one with `.disabled(_:)`.
 public struct CircleIconButton: View {
     public enum Size: Sendable {
         case small
@@ -33,6 +35,8 @@ public struct CircleIconButton: View {
         case plain
         case accent
         case recording
+        /// The plain hairline ring with its symbol in the recording colour: the idle record button.
+        case recordingOutline
     }
 
     private let systemImage: String
@@ -116,10 +120,10 @@ struct CircleIconButtonFace<Icon: View>: View {
     var body: some View {
         icon
             .font(.system(size: size.symbolSize, weight: .semibold))
-            .foregroundStyle(content)
+            .foregroundStyle(kind.content(state))
             .frame(width: size.diameter, height: size.diameter)
-            .background(Circle().fill(fill))
-            .overlay(Circle().strokeBorder(outline, lineWidth: 1))
+            .background(Circle().fill(kind.fill(state)))
+            .overlay(Circle().strokeBorder(kind.outline(state), lineWidth: 1))
             .overlay {
                 if state.isFocused && state.isEnabled {
                     FocusRing(shape: Circle())
@@ -129,22 +133,33 @@ struct CircleIconButtonFace<Icon: View>: View {
             .animation(reduceMotion ? nil : .easeOut(duration: Theme.Motion.quick), value: state)
     }
 
-    private var fill: Color {
-        switch kind {
-        case .plain: state.outlinedFill
+}
+
+/// What each kind of round button looks like in a state, taken from `ControlState` like the pill buttons.
+extension CircleIconButton.Kind {
+    /// The fill behind the symbol.
+    func fill(_ state: ControlState) -> Color {
+        switch self {
+        case .plain, .recordingOutline: state.outlinedFill
         case .accent: state.solidFill(Theme.Palette.accent)
         case .recording: state.solidFill(Theme.Palette.recording)
         }
     }
 
-    private var content: Color {
-        switch kind {
-        case .plain: state.outlinedContent
+    /// The colour of the symbol.
+    func content(_ state: ControlState) -> Color {
+        switch self {
+        case .plain: state.outlinedContent()
+        case .recordingOutline: state.outlinedContent(Theme.Palette.recording)
         case .accent, .recording: state.solidContent(Theme.Palette.onAccent)
         }
     }
 
-    private var outline: Color {
-        kind == .plain ? state.outlinedStroke : .clear
+    /// The ring around the button. The solid kinds have none.
+    func outline(_ state: ControlState) -> Color {
+        switch self {
+        case .plain, .recordingOutline: state.outlinedStroke
+        case .accent, .recording: .clear
+        }
     }
 }

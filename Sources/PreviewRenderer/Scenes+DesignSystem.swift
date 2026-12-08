@@ -7,7 +7,7 @@ enum DesignSystemScenes {
         [
             PreviewScene(
                 name: "design-system-gallery",
-                size: CGSize(width: 800, height: 2010),
+                size: CGSize(width: 800, height: 2086),
                 view: { AnyView(DesignSystemGallery()) },
             )
         ]
