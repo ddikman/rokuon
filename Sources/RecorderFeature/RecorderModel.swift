@@ -127,6 +127,17 @@ public final class RecorderModel {
         )
     }
 
+    /// The model over the real microphone and clock, the recordings folder and the app's own preferences. `AppFeature`
+    /// makes it once. Nothing in a test or a preview calls this: a recording started on it uses the real microphone.
+    public static func live() -> RecorderModel {
+        RecorderModel(
+            engine: CaptureRecordingEngine(),
+            ticker: TimerTicker(),
+            directory: { try RokuonDirectories.recordings() },
+            defaults: .standard,
+        )
+    }
+
     /// The same, with the way to open a URL given too, so that a test can see which one the model asks for, and with
     /// the option of no `defaults`, for a model that remembers nothing.
     init(

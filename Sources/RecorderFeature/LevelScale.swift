@@ -11,4 +11,9 @@ public nonisolated enum LevelScale {
         guard !decibels.isNaN else { return 0 }
         return min(max((decibels - silenceDecibels) / -silenceDecibels, 0), 1)
     }
+
+    /// The level of the loudest of a microphone's channels, which is what one meter shows. No channels is silence.
+    static func normalized(channelDecibels: [Float]) -> Float {
+        channelDecibels.map { normalized(decibels: $0) }.max() ?? 0
+    }
 }
