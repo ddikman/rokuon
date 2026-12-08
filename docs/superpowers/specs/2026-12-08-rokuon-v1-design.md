@@ -125,15 +125,26 @@ homepage (near-black, lime accent, rounded white pixel blocks, Poppins).
   read-only."
 - Quality rules:
   - Sample rate and channel count are preserved. AAC caps the sample rate at 48 kHz.
+    Where a format cannot hold the source's sample rate (AAC encodes at nine standard rates
+    only, and nothing is written below 8 kHz), the lowest rate it can hold that is not below
+    the source's is used **[call]**.
   - WAV, AIFF, Apple Lossless and FLAC are 24-bit when the source is lossless with more than
     16 bits, otherwise 16-bit.
-  - AAC is 256 kbps for stereo and 128 kbps for mono.
+  - AAC is 256 kbps for stereo and 128 kbps for mono. Where the encoder does not accept that
+    bit rate at the output's sample rate (32 kHz and below), the highest bit rate it accepts
+    is used **[call]**.
+  - A source with more than two channels converts to WAV and AIFF. M4A (AAC), Apple Lossless
+    and FLAC refuse it with "*name* has more channels than this format supports." **[call]**
+  - Every output is opened again after it is written. One that cannot be read back (FLAC from
+    a source shorter than about a tenth of a second, for example) is removed and reported as
+    "Couldn't convert *name*." **[call]**
 - Conversion runs in the background, one file at a time, in list order. The app stays fully
   usable. A second request while one is running joins the queue.
 - A status strip shows `Converting 2 of 5 — name.wav`, a progress bar and **Cancel**.
   Cancel removes the half-written output; finished outputs stay.
 - When done: "Converted 5 files" / "Converted 1 file" with **Show in Finder**. With failures:
-  "Converted 3 of 5 files" with **Details** listing each failed file and a plain reason.
+  "Converted 3 of 5 files" with **Details** listing a plain reason for each failed file
+  (the reason names the file).
   When nothing succeeded: "Couldn't convert 2 files" / "Couldn't convert 1 file".
   After cancel: "Conversion cancelled".
 - Converted files are **not** added to the list **[call]**: the list stays the way the user
@@ -314,7 +325,8 @@ Poppins is bundled.
 
 Added while building, from review findings: capsules have circular ends (4.1); a recording
 is mono or stereo, and M4A falls back to the highest bit rate the encoder accepts at low
-sample rates (3.3).
+sample rates (3.3); a conversion uses a sample rate and bit rate the format can hold, refuses
+more than two channels for M4A, Apple Lossless and FLAC, and reads every output back (3.4).
 
 ## 8. Later
 

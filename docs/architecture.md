@@ -65,6 +65,8 @@ When two features seem to need each other's types, pass a `URL`, a value from `R
 
 **Concurrency.** Swift 6 language mode, with the upcoming features `NonisolatedNonsendingByDefault` and `InferIsolatedConformances` enabled on every target. UI modules and their test targets are main-actor by default (`.defaultIsolation(MainActor.self)`); `RokuonCore`, `RokuonTestSupport` and `RokuonCoreTests` are not. Pure data types and background work are explicitly `nonisolated` and `Sendable`.
 `NonisolatedNonsendingByDefault` makes a `nonisolated async` function run on its caller's actor, so heavy work (probing files, conversion, starting and stopping capture) is marked `@concurrent` to leave the main actor. Long work honours cancellation. AVFoundation calls its delegates on its own queue: mark those methods `nonisolated` and hop to the main actor explicitly.
+A report that arrives from another thread (a progress callback, a meter reading) is applied on the main actor only if it still belongs to what is current: give each job a number nobody else has had, carry it in the callback, and drop a report whose number is not the current one, so a late report can never move a status backwards or bring a finished state back (`ConverterModel`).
+AVFoundation's audio classes raise Objective-C exceptions, which Swift cannot catch, when a buffer's format does not match the file or converter it is handed to. Make buffers from the `processingFormat` they are read into or written from, and check channel counts and formats before the call.
 
 **Errors.** Typed errors with plain-English `LocalizedError` messages, worded as the spec gives them. Models expose a message string; views show it.
 
@@ -74,7 +76,7 @@ When two features seem to need each other's types, pass a `URL`, a value from `R
 
 **Testing.** Swift Testing. Models are tested through their public API with fakes at the seams. Engines that need no hardware (conversion, playback loading, persistence) are tested against real files in a temporary directory. No test touches the microphone, the network, `~/Music` or `~/Library`.
 
-**Audio stack.** `AVAudioPlayer` for playback; `AVCaptureSession` with `AVCaptureAudioFileOutput` for recording (device selection and metering built in); `AVAudioFile` read and written in chunks for conversion.
+**Audio stack.** `AVAudioPlayer` for playback; `AVCaptureSession` with `AVCaptureAudioFileOutput` for recording (device selection and metering built in); `AVAudioFile` read and written in chunks for conversion. `AVAudioFile(forWriting:)` replaces a file that is already there, so a writer claims its destination first with `O_CREAT | O_EXCL` (which also refuses a link) and removes the output on failure only if it created it.
 
 ## Looking at the UI
 
