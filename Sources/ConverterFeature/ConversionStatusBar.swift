@@ -114,7 +114,8 @@ private struct FinishedContent: View {
     }
 }
 
-/// The files that could not be converted, each with its reason in one line: `name.mp3 — Couldn't open name.mp3.`
+/// The files that could not be converted, one line each: the reason alone, because every reason already names its file
+/// (`Couldn't open take 2.mp3.`). Putting the name in front of it would print it twice.
 private struct FailureList: View {
     let failures: [ConverterModel.Failure]
 
@@ -127,7 +128,7 @@ private struct FailureList: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.s) {
                 // Offsets, not the failures' own ids: the same file can be in a request twice and fail twice.
                 ForEach(Array(failures.enumerated()), id: \.offset) { _, failure in
-                    Text("\(failure.source.lastPathComponent) — \(failure.reason)")
+                    Text(failure.reason)
                         .rokuonText(.body, color: Theme.Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)

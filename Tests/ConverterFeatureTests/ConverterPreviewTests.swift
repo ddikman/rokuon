@@ -1,8 +1,7 @@
+import ConverterFeature
 import Foundation
 import RokuonTestSupport
 import Testing
-
-@testable import ConverterFeature
 
 @Suite(.timeLimit(.minutes(1)))
 struct ConverterPreviewTests {
@@ -48,11 +47,8 @@ struct ConverterPreviewTests {
         #expect(model.isRunning)
     }
 
-    /// A preview never writes anything: whatever it is asked to convert is held, and the real files are left alone.
-    @Test func aPreviewHoldsWhatItIsAskedToConvert() {
-        #expect(ConverterModel.previewEngine().holdsUntilReleased)
-    }
-
+    /// A preview never writes anything: whatever it is asked to convert is held until it is cancelled, and the real
+    /// files are left alone.
     @Test func aPreviewAskedToConvertRunsUntilCancelledAndWritesNothing() async throws {
         let directory = try TemporaryDirectory()
         defer { directory.remove() }

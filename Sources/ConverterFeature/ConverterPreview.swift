@@ -14,7 +14,7 @@ extension ConverterModel {
     }
 
     /// The engine behind a preview: the fake, holding every conversion, so that nothing is ever written.
-    static func previewEngine() -> FakeConversionEngine {
+    private static func previewEngine() -> FakeConversionEngine {
         let engine = FakeConversionEngine()
         engine.holdsUntilReleased = true
         return engine
