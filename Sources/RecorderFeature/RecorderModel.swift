@@ -289,6 +289,23 @@ public final class RecorderModel {
         errorMessage = nil
     }
 
+    // MARK: Previews
+
+    /// Puts the model in a state to be drawn, without going through the engine. Only `RecorderModel.preview` calls it.
+    func setPreviewState(
+        status: Status,
+        elapsed: TimeInterval,
+        level: Float,
+        fileName: String?,
+        needsMicrophoneAccess: Bool,
+    ) {
+        self.status = status
+        self.elapsed = elapsed
+        self.level = level.isNaN ? 0 : min(max(level, 0), 1)
+        currentFileName = fileName
+        self.needsMicrophoneAccess = needsMicrophoneAccess
+    }
+
     // MARK: Steps
 
     /// Whether recording may go on: yes when allowed, no when refused, and the answer to the system's prompt when the
