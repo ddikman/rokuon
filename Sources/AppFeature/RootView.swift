@@ -6,7 +6,7 @@ import SwiftUI
 /// The window's content, top to bottom as in spec 4.3: the header, the playlist, the conversion strip and the footer.
 ///
 /// It reads `AppModel` and calls it, and decides nothing itself. A file dropped anywhere on the window is added to the
-/// list, and the window asks the model to load the saved list when it appears.
+/// list, Space on the list plays and pauses, and the window asks the model to load the saved list when it appears.
 public struct RootView: View {
     private let model: AppModel
 
@@ -28,6 +28,7 @@ public struct RootView: View {
             ) { ids in
                 RowMenu(model: model, ids: ids)
             }
+            .onKeyPress(.space, phases: .down) { spaceOnTheList($0) }
             if let message = model.library.statusMessage {
                 InlineNotice(message, actionTitle: "Dismiss") {
                     model.library.dismissStatus()
@@ -53,6 +54,21 @@ public struct RootView: View {
 
     private func addFiles() {
         OpenPanel.present { model.openInBackground($0, playFirst: false) }
+    }
+
+    /// Space plays and pauses, as the Controls menu's item does, and it needs this second route: with the list focused,
+    /// which is where a click on a row leaves the keyboard, AppKit turns a bare Space into a click on the list's table
+    /// and never asks the menu. The handler sits on the list and not on the window, so it can never take Space from a
+    /// focused button.
+    ///
+    /// Only the press counts, not the repeats of a key held down, and only a bare Space, the key of the menu item. When
+    /// Play/Pause has nothing to do, such as while a recording is under way, the key goes on.
+    private func spaceOnTheList(_ press: KeyPress) -> KeyPress.Result {
+        guard press.modifiers.isDisjoint(with: [.shift, .control, .option, .command]), model.canPlayPause else {
+            return .ignored
+        }
+        model.playPause()
+        return .handled
     }
 
     /// A drop on the window adds what was dropped and plays nothing. Only files count: a link dragged from a browser is
