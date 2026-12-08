@@ -14,14 +14,18 @@ private nonisolated let logger = Logger.rokuon("RecorderFeature")
 ///
 /// Opening the session blocks, so it is done off the main actor. `start` and `stop` go through `SerialOperations`, so
 /// two of those calls never overlap.
+///
+/// No wait on what the file output reports is unbounded, because both of those calls wait in that line, and so does
+/// everything that comes after them, the model and the quit of the app included. A callback that does not come within
+/// its limit (`CaptureLimits`) is given up on and the session is taken down, which closes the file. A report that comes
+/// after that is ignored.
 public final class CaptureRecordingEngine: RecordingEngine {
     public var onDevicesChanged: (() -> Void)?
     public var onInterruption: ((RecordingError) -> Void)?
 
-    /// How long `start` waits for the first data from the microphone before it gives up. A microphone that is slow to
-    /// wake, such as a Bluetooth or Continuity one, gets this long.
-    private static let startTimeout = Duration.seconds(10)
-
+    /// How long the engine waits for the file output to report, and what it reads from it when the wait is up. A
+    /// microphone that is slow to wake, such as a Bluetooth or Continuity one, gets the limit on a start.
+    private let limits: CaptureLimits
     /// The line `start` and `stop` wait in. Not private, so that a test can hold it.
     let operations = SerialOperations()
     private let observations = NotificationObservations()
@@ -29,7 +33,13 @@ public final class CaptureRecordingEngine: RecordingEngine {
     private(set) var current: ActiveRecording?
 
     /// Makes an engine that watches for microphones coming and going. It opens no microphone and asks for nothing.
-    public init() {
+    public convenience init() {
+        self.init(limits: .standard)
+    }
+
+    /// The same, with the limits and the reading that tests hold.
+    init(limits: CaptureLimits) {
+        self.limits = limits
         observations.add(AVCaptureDevice.wasConnectedNotification) { [weak self] _ in
             self?.onDevicesChanged?()
         }
@@ -70,13 +80,16 @@ public final class CaptureRecordingEngine: RecordingEngine {
 
     /// Stops recording and returns once the file is closed. It throws the problem the file ended with, if any, and the
     /// file is kept all the same. It does nothing when nothing records.
+    ///
+    /// When the file output does not say that the file is closed within the limit, the session is taken down, which
+    /// closes it, and this throws `couldNotSave`: the file is there, and may not be whole.
     public func stop() async throws {
         try await operations.run {
             guard let active = current else { return }
             if active.progress.requestStop() {
                 active.output.stopRecording()
             }
-            let problem = await active.progress.ended.wait()
+            let problem = await waitForTheFileToClose(of: active)
             await retire(active)
             if let problem {
                 throw problem
@@ -124,7 +137,17 @@ public final class CaptureRecordingEngine: RecordingEngine {
             outputFileType: CaptureSettings.fileType(for: format),
             recordingDelegate: active.delegate,
         )
+        try await finishStarting(active)
+    }
 
+    /// Waits for a recording that was asked to start to begin, and gives it up when it does not. Not private, so that a
+    /// test can try it on a recording that was never opened.
+    ///
+    /// Neither wait is unbounded. The first-data callback is not the only proof that a recording began: when its limit
+    /// is up, a file output that has written data counts as recording, and the start returns. One that has written
+    /// nothing is given up, and the file output is asked to stop. Its report that the file is closed has a limit too,
+    /// and either way the start then fails with `couldNotStart` and the session is taken down.
+    func finishStarting(_ active: ActiveRecording) async throws {
         let problem = await waitForTheFirstData(of: active)
         if problem == nil {
             return
@@ -134,21 +157,42 @@ public final class CaptureRecordingEngine: RecordingEngine {
         if active.progress.phase == .stopping {
             active.output.stopRecording()
         }
-        _ = await active.progress.ended.wait()
+        _ = await waitForTheFileToClose(of: active)
         await retire(active)
         throw RecordingError.couldNotStart
     }
 
     /// The problem, or `nil` once data is being written.
     private func waitForTheFirstData(of active: ActiveRecording) async -> RecordingError? {
-        let timeout = Task {
-            try? await Task.sleep(for: Self.startTimeout)
-            if !Task.isCancelled {
-                active.progress.giveUpWaiting()
+        guard !active.progress.began.isSent else {
+            return await active.progress.began.wait()
+        }
+        let limit = Task {
+            await limits.start()
+            // Only a start that is still undecided is looked into, and only when the time ran out.
+            if !Task.isCancelled, active.progress.phase == .starting {
+                active.progress.startLimitReached(hasWrittenData: limits.hasWrittenData(active.output))
             }
         }
         let problem = await active.progress.began.wait()
-        timeout.cancel()
+        limit.cancel()
+        return problem
+    }
+
+    /// What the file was closed with: `nil` when it has no problem, `couldNotSave` when the report that it is closed
+    /// did not come within the limit.
+    private func waitForTheFileToClose(of active: ActiveRecording) async -> RecordingError? {
+        guard !active.progress.ended.isSent else {
+            return await active.progress.ended.wait()
+        }
+        let limit = Task {
+            await limits.finish()
+            if !Task.isCancelled {
+                active.progress.finishLimitReached()
+            }
+        }
+        let problem = await active.progress.ended.wait()
+        limit.cancel()
         return problem
     }
 
@@ -178,7 +222,8 @@ public final class CaptureRecordingEngine: RecordingEngine {
         }
     }
 
-    private func deliver(_ event: CaptureEvent, to active: ActiveRecording) {
+    /// What the file output reported, acted on. Not private, so that a test can report to the engine by hand.
+    func deliver(_ event: CaptureEvent, to active: ActiveRecording) {
         switch event {
         case .started:
             active.progress.started()

@@ -76,6 +76,62 @@ struct CaptureProgressTests {
         #expect(await progress.began.wait() == nil)
     }
 
+    /// The first-data callback may never come. When the limit for it runs out, data that has been written is a
+    /// recording that began; the callback is not the only proof of it.
+    @Test func theStartLimitWithDataWrittenCountsAsStarted() async {
+        let progress = CaptureProgress()
+
+        progress.startLimitReached(hasWrittenData: true)
+
+        #expect(progress.phase == .recording)
+        #expect(await progress.began.wait() == nil)
+        #expect(!progress.ended.isSent)
+    }
+
+    @Test func theStartLimitWithNothingWrittenGivesUpTheStart() async {
+        let progress = CaptureProgress()
+
+        progress.startLimitReached(hasWrittenData: false)
+
+        #expect(progress.phase == .stopping)
+        #expect(await progress.began.wait() == .couldNotStart)
+        #expect(progress.finished(problem: nil) == .stopped)
+    }
+
+    /// The callback that was missing may still come after the limit counted the recording as started.
+    @Test func theFirstDataCallbackAfterTheLimitCountedTheStartChangesNothing() async {
+        let progress = CaptureProgress()
+        progress.startLimitReached(hasWrittenData: true)
+
+        progress.started()
+
+        #expect(progress.phase == .recording)
+        #expect(await progress.began.wait() == nil)
+        #expect(progress.finished(problem: nil) == .endedByItself(.interrupted))
+    }
+
+    @Test(arguments: [true, false])
+    func theStartLimitDoesNothingOnceTheRecordingBegan(hasWrittenData: Bool) async {
+        let progress = CaptureProgress()
+        progress.started()
+
+        progress.startLimitReached(hasWrittenData: hasWrittenData)
+
+        #expect(progress.phase == .recording)
+        #expect(await progress.began.wait() == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func theStartLimitDoesNothingOnceTheRecordingEnded(hasWrittenData: Bool) async {
+        let progress = CaptureProgress()
+        _ = progress.finished(problem: nil)
+
+        progress.startLimitReached(hasWrittenData: hasWrittenData)
+
+        #expect(progress.phase == .ended)
+        #expect(await progress.began.wait() == .couldNotStart)
+    }
+
     // MARK: Stopping
 
     @Test func aStopThatWasAskedForEndsAsAStop() async {
@@ -179,6 +235,58 @@ struct CaptureProgressTests {
         ended.started()
         _ = ended.finished(problem: nil)
         #expect(!ended.interrupt(by: .interrupted))
+    }
+
+    // MARK: A file that does not close
+
+    /// Waiting for the file to close has a limit too. Past it the engine takes the session down, which closes the
+    /// file, and the file could not be saved as far as anyone waiting is concerned.
+    @Test func theFinishLimitEndsTheRecordingWithTheFileNotSaved() async {
+        let progress = CaptureProgress()
+        progress.started()
+        _ = progress.requestStop()
+
+        progress.finishLimitReached()
+
+        #expect(progress.phase == .ended)
+        #expect(await progress.ended.wait() == .couldNotSave)
+    }
+
+    @Test func theFinishLimitOfAStartThatWasGivenUpLeavesTheStartFailed() async {
+        let progress = CaptureProgress()
+        progress.giveUpWaiting()
+
+        progress.finishLimitReached()
+
+        #expect(progress.phase == .ended)
+        #expect(await progress.began.wait() == .couldNotStart)
+        #expect(await progress.ended.wait() == .couldNotSave)
+    }
+
+    /// The file that was not reported closed is reported in the end, and is ignored: nobody is answered twice and
+    /// nobody is told that the microphone went away.
+    @Test func aFinishAfterTheFinishLimitIsIgnored() async {
+        let progress = CaptureProgress()
+        progress.started()
+        _ = progress.requestStop()
+        progress.finishLimitReached()
+
+        #expect(progress.finished(problem: nil) == .ignored)
+        #expect(progress.finished(problem: .interrupted) == .ignored)
+
+        #expect(await progress.ended.wait() == .couldNotSave)
+        #expect(progress.phase == .ended)
+    }
+
+    @Test func theFinishLimitDoesNothingAfterTheFileWasReportedClosed() async {
+        let progress = CaptureProgress()
+        progress.started()
+        _ = progress.requestStop()
+        _ = progress.finished(problem: nil)
+
+        progress.finishLimitReached()
+
+        #expect(await progress.ended.wait() == nil)
     }
 
     // MARK: Repeats and late news

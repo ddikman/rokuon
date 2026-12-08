@@ -89,4 +89,25 @@ final class CaptureProgress {
         phase = .stopping
         began.send(.couldNotStart)
     }
+
+    /// The time to wait for the first-data callback is up. The callback is not the only proof that a recording began:
+    /// a file output that has written data is recording, whether or not it said so, so the recording counts as started.
+    /// One that has written nothing has failed to begin, and the start is given up.
+    func startLimitReached(hasWrittenData: Bool) {
+        if hasWrittenData {
+            started()
+        } else {
+            giveUpWaiting()
+        }
+    }
+
+    /// The time to wait for the file to close is up. The engine takes the session down, which closes the file, and
+    /// carries on as if the file had been reported closed with a problem: it could not be saved, as far as anyone who
+    /// waited is concerned. The report that was lost, if it ever comes, is ignored.
+    func finishLimitReached() {
+        guard phase != .ended else { return }
+        phase = .ended
+        began.send(.couldNotStart)
+        ended.send(.couldNotSave)
+    }
 }
