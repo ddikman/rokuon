@@ -90,8 +90,11 @@ homepage (near-black, lime accent, rounded white pixel blocks, Poppins).
 - The record button or **⌘R** starts; the Stop button or **⌘R** stops.
 - Starting a recording pauses playback. Playback controls are disabled while recording.
 - Format: **WAV** (default) or **M4A**, chosen in the recording options menu and remembered.
-  - WAV: 16-bit linear PCM at the device's own sample rate and channel count.
-  - M4A: AAC-LC, 128 kbps mono / 192 kbps stereo, sample rate capped at 48 kHz.
+  - WAV: 16-bit linear PCM at the device's own sample rate, in mono or stereo.
+  - M4A: AAC-LC, 128 kbps mono / 192 kbps stereo, sample rate capped at 48 kHz. Where the
+    encoder does not accept that bit rate at the device's sample rate (a headset microphone
+    at 16 kHz, for example), the highest bit rate it accepts is used **[call]**.
+  - A device with more than two channels is recorded as stereo **[call]**.
 - Microphone: the options menu lists input devices plus **System Default** (the default,
   follows macOS). The choice is remembered; if that device is not connected, System Default
   is used.
@@ -308,6 +311,10 @@ All items marked **[call]** above, plus: closing the window quits; no Settings w
 format live in a menu in the footer); the recording colour is coral rather than lime; recorded
 WAV is 16-bit; converted files are not added to the list; no deleting files from the app;
 Poppins is bundled.
+
+Added while building, from review findings: capsules have circular ends (4.1); a recording
+is mono or stereo, and M4A falls back to the highest bit rate the encoder accepts at low
+sample rates (3.3).
 
 ## 8. Later
 
