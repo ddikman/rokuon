@@ -1,0 +1,38 @@
+# NOTE: this workflow has not run on GitHub yet. It was written without being able to run it, so read the first run
+# carefully: the runner label or the Xcode selection may need a small fix.
+#
+# It runs the same four commands a contributor runs locally (see AGENTS.md): lint, build, test, app.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, build, test, app
+    # `macos-latest` is GitHub's alias for its newest generally available macOS runner image.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Picks the newest Xcode that is not a beta. The package needs Swift 6.2 or later (Xcode 26 or later).
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Lint
+        run: make lint
+
+      - name: Build
+        run: make build
+
+      - name: Test
+        run: make test
+
+      - name: Build the app
+        run: make app
