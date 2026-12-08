@@ -1,5 +1,6 @@
 import Foundation
 import LibraryFeature
+import RokuonTestSupport
 import Testing
 
 /// The preview factory is what the preview renderer and other modules' tests build their lists from, so what it
@@ -62,5 +63,20 @@ struct LibraryPreviewTests {
         #expect(store.tracks.count == 3)
         #expect(store.track(first.id) == nil)
         #expect(store.firstPlayableTrack == store.tracks[0])
+    }
+
+    /// An `add` first reads the saved list, unless the store counts as read already. The preview rows have no files, so
+    /// reading them would mark every one missing, and the rows that were shown would be swapped for those.
+    @Test func addingToAPreviewStoreLeavesItsRowsAlone() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let file = try ToneFile.make(named: "new", in: directory.url)
+        let store = LibraryStore.preview()
+        let rows = store.tracks
+
+        await store.add([file])
+
+        #expect(Array(store.tracks.prefix(rows.count)) == rows)
+        #expect(store.tracks.count == rows.count + 1)
     }
 }

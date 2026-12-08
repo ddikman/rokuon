@@ -30,6 +30,10 @@ public final class LibraryStore {
     @ObservationIgnored private let persistence: any LibraryPersistence
     @ObservationIgnored private let saveDelay: Duration
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    /// The read of the saved list while it is under way, so that every caller that needs it waits for the same one.
+    @ObservationIgnored private var reading: Task<[Track], Never>?
+    /// Whether the saved rows are in `tracks`. Until they are, `tracks` is not the saved list and is never written.
+    @ObservationIgnored private var hasRead = false
 
     /// `saveDelay` is how long the list waits after a change before it is written, so a burst of changes is one write.
     public init(persistence: any LibraryPersistence, saveDelay: Duration = .milliseconds(500)) {
@@ -39,30 +43,61 @@ public final class LibraryStore {
         selection = []
     }
 
-    /// A store that already holds `tracks`, for previews. Loading would look for their files.
+    /// A store that already holds `tracks`, for previews. It counts as read: reading would look for their files, which
+    /// do not exist, and swap the rows for what it found.
     convenience init(persistence: any LibraryPersistence, tracks: [Track]) {
         self.init(persistence: persistence)
         self.tracks = tracks
+        hasRead = true
     }
 
     // MARK: Loading and saving
 
-    /// Reads the saved list and finds out which of its files are still there, following a moved file through its
-    /// bookmark. Call it once, at launch, before anything is added.
+    /// Makes sure the saved list has been read, and waits until it has. The read finds out which of the files are
+    /// still there, following a moved file through its bookmark.
+    ///
+    /// The saved list is read once. The first call starts the read; a call that comes while it is under way waits for
+    /// that same read, and one that comes after it returns at once, so `tracks` is never replaced by the saved list a
+    /// second time. `add` makes sure of the read itself, so a file opened before the launch has finished joins the
+    /// saved rows. Call it at launch anyway, to have the rows without waiting for the first `add`.
     public func load() async {
-        tracks = await LibraryFiles.load(from: persistence)
-        selection.formIntersection(tracks.map(\.id))
+        await readSavedList()
     }
 
     /// Writes the list now and drops the save that was waiting. For quitting, when there is no time to wait.
+    ///
+    /// It does nothing until the saved list has been read: before that the list in memory is not the saved one, and
+    /// writing it would replace the saved list with a shorter one, or with none.
     public func flush() {
         pendingSave?.cancel()
         pendingSave = nil
+        guard hasRead else { return }
         do {
             try persistence.save(tracks)
         } catch {
             logger.error("Couldn't save the list: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// The saved rows are put into `tracks` once, by whichever caller is resumed first, before any other change to the
+    /// list: `add` waits for this, and nothing else adds rows.
+    private func readSavedList() async {
+        guard !hasRead else { return }
+        let read: Task<[Track], Never>
+        if let reading {
+            read = reading
+        } else {
+            let persistence = persistence
+            read = Task { await LibraryFiles.load(from: persistence) }
+            reading = read
+        }
+        let saved = await read.value
+        // Every caller that waited comes back here, and only the first of them has anything left to do.
+        guard !hasRead else { return }
+        hasRead = true
+        reading = nil
+        tracks = saved
+        selection.formIntersection(saved.map(\.id))
     }
 
     /// Writing is a few kilobytes to one file, so it stays on the main actor: that keeps a late save and `flush()` in
@@ -83,10 +118,14 @@ public final class LibraryStore {
 
     /// Adds the audio files among `urls`, looking inside folders, and selects the rows they belong to.
     ///
+    /// It first waits for the saved list to be read (see `load()`), so the new rows come after the saved ones and the
+    /// result names rows that are in the list, whether or not `load()` was called, or has finished.
+    ///
     /// A file already in the list, itself or through a symbolic link, gets no second row: its existing row is selected
     /// instead. Files macOS cannot open are left out and counted in `statusMessage`.
     @discardableResult
     public func add(_ urls: [URL]) async -> AddResult {
+        await readSavedList()
         let listed = Set(tracks.map { $0.url.path })
         let candidates = await LibraryFiles.prepare(urls, listed: listed)
         return apply(candidates)
