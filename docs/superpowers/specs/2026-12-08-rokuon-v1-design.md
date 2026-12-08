@@ -169,7 +169,8 @@ Reference: the Greycastle homepage (colours sampled from David's screenshots).
 | `recording` | `#FF5C4D` | record dot and recording state only **[call]** |
 
 - Spacing scale (pt): 2, 4, 8, 12, 16, 24, 32. Radii: 6 (chips), 10 (rows), 16 (panels),
-  capsule for buttons and bars. Corners are continuous.
+  capsule for buttons and bars. Rounded-rectangle corners are continuous; capsules have circular
+  ends, because a stroked continuous capsule draws stray tick marks at its ends.
 - Type: **Poppins** (bundled, OFL) Regular / Medium / SemiBold for all UI text, with the
   system font as fallback; the system monospaced font with tabular digits for times.
   Styles: `display` 22 SemiBold · `title` 16 SemiBold · `body` 13 Regular ·
