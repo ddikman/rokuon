@@ -21,10 +21,11 @@ final class TestClock {
 /// A `RecorderModel` over an engine, a manual ticker, a temporary folder, a clock and a preferences suite of its own,
 /// plus what the model told the app.
 ///
-/// The suite is named by a path inside a temporary folder of the test's own. `UserDefaults` then keeps its property
-/// list there instead of in `~/Library/Preferences`, where even `removePersistentDomain(forName:)` leaves an empty
-/// file behind for every suite that was written to. `tearDown` removes the suite and both folders:
-/// `defer { harness.tearDown() }`.
+/// The suite is named by a path inside a temporary folder of the test's own. The API does not document suites that are
+/// named by a path. In practice `UserDefaults` keeps the property list of one at that path, instead of in
+/// `~/Library/Preferences`, where even `removePersistentDomain(forName:)` leaves an empty file behind for every suite
+/// that was written to. `RecorderModelHarnessTests` checks where the file goes, inside the folder only, so that a system
+/// that stops doing it fails there. `tearDown` removes the suite and both folders: `defer { harness.tearDown() }`.
 final class Harness {
     /// 2026-12-08 14:32:10 on the wall clock of the machine that runs the test, whatever its time zone or calendar.
     static func startTime() throws -> Date {
@@ -39,7 +40,7 @@ final class Harness {
     /// Where the model puts its recordings.
     let directory: TemporaryDirectory
     /// Where the suite's property list goes.
-    private let preferencesDirectory: TemporaryDirectory
+    let preferencesDirectory: TemporaryDirectory
     let clock: TestClock
     let defaults: UserDefaults
     let suiteName: String
