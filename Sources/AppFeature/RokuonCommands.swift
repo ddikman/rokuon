@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The File and Controls menus.
 ///
-/// Every shortcut of the window lives here and nowhere else: Space, ⌘←, ⌘→, ⌘R, ⌘O and ⌫ are key equivalents of menu
-/// items, so a view never has to handle them itself.
+/// The window's shortcuts are key equivalents of the items here: Space, ⌘←, ⌘→, ⌘R, ⌘O and ⌫. With the list focused two
+/// of them have a second route, because AppKit does not always ask the menu: it turns a bare Space into a click on the
+/// list's table, so `RootView` handles Space on the list as well, and the list takes ⌫ as its own delete command.
 ///
 /// A `Commands` body is not drawn again when an `@Observable` model changes, so each menu's items are views of their
 /// own that read the model. That is what lets a title (Start Recording, Stop Recording) and a disabled state follow it.
