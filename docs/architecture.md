@@ -68,7 +68,9 @@ When two features seem to need each other's types, pass a `URL`, a value from `R
 
 **Errors.** Typed errors with plain-English `LocalizedError` messages, worded as the spec gives them. Models expose a message string; views show it.
 
-**Logging.** `os.Logger` with subsystem `se.greycastle.rokuon` and one category per module, obtained with `Logger.rokuon("<Module>")`. `print` is reserved for `PreviewRenderer`'s command-line output.
+**Logging.** `os.Logger` with subsystem `se.greycastle.rokuon` and one category per module, obtained with `Logger.rokuon("<Module>")`. `DesignSystem` depends on nothing, so it makes its logger by hand with the same subsystem and the category `DesignSystem`. `print` is reserved for `PreviewRenderer`'s command-line output.
+
+**Design system.** Colours, spacing, radii, motion and the type scale are tokens (`Theme`, `RokuonTextStyle`, `.rokuonText`), and features take every one of them from there. Call `Fonts.registerIfNeeded()` before the first view exists, or Poppins silently renders as the system font. A button reads its hover, pressed, focus and disabled look from a `ControlState` and draws it in a face view that holds no state of its own, so `DesignSystemGallery` can show every state in a render that cannot hover or press anything. Draw capsules with `Capsule(style: .circular)`: a stroked continuous capsule leaves stray tick marks at its ends. The `design-system-gallery` scene is where a change to a token or a control gets looked at.
 
 **Testing.** Swift Testing. Models are tested through their public API with fakes at the seams. Engines that need no hardware (conversion, playback loading, persistence) are tested against real files in a temporary directory. No test touches the microphone, the network, `~/Music` or `~/Library`.
 
