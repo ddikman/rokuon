@@ -377,6 +377,37 @@ struct AudioFileConversionEngineTests {
         #expect(try firstDifference(between: source, and: output) == nil)
     }
 
+    // MARK: Chunks
+
+    /// The engine reads and writes 32 768 frames at a time. 70 001 frames are two full chunks and a bit, so the joins
+    /// between chunks and the last, partial chunk are both in play: not a frame may be lost, repeated or moved.
+    @Test(arguments: [ConversionFormat.wav, .aiff, .appleLossless, .flac])
+    func chunkJoinsAreExact(format: ConversionFormat) async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let source = try ToneFile.make(.wav16, duration: 70_001.0 / 44_100, channels: 2, in: directory.url)
+
+        let output = try await convert(source, to: format, in: directory.url)
+
+        #expect(try samples(of: output)[0].count == 70_001)
+        #expect(try firstDifference(between: source, and: output) == nil)
+    }
+
+    /// The same for a source that is resampled on the way: 96 kHz is more than AAC takes, so it comes out at 48 kHz.
+    /// The new file lasts as long as the source, to a hundredth of a second, so no chunk was dropped or cut short and
+    /// the converter's tail was written.
+    @Test func chunkJoinsAreExactWhenTheSourceIsResampled() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let source = try ToneFile.make(.wav16, duration: 2, sampleRate: 96_000, in: directory.url)
+
+        let output = try await convert(source, to: .m4aAAC, in: directory.url)
+
+        let info = try AudioFileInfo.load(from: output)
+        #expect(info.sampleRate == 48_000)
+        #expect(abs(info.duration - 2.0) < 0.01)
+    }
+
     // MARK: Progress
 
     @Test func reportsProgressInSteps() async throws {
