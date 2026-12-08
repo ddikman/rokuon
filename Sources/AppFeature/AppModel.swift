@@ -198,8 +198,8 @@ public final class AppModel {
 
     // MARK: The list
 
-    /// Adds the audio files among `urls`, looking inside folders, and with `playFirst` starts the first of them. A file
-    /// that is already listed gets no second row, and is the one that plays if it comes first.
+    /// Adds the audio files among `urls`, looking inside folders, and with `playFirst` starts the first of them that
+    /// could be opened. A file that is already listed gets no second row, and is the one that plays if it comes first.
     ///
     /// It waits for the saved list to be read, so a file opened while the app is still starting joins the saved rows.
     public func open(_ urls: [URL], playFirst: Bool) async {
@@ -216,11 +216,11 @@ public final class AppModel {
         }
     }
 
-    /// The first row a batch touched is the first file opened: a new row if there is one, else one that was listed already.
+    /// The first row a batch touched is the first file opened, whether that is a new row or one that was listed already.
     private func add(_ urls: [URL], playFirst: Bool) async {
         guard !urls.isEmpty else { return }
         let result = await library.add(urls)
-        guard playFirst, let first = result.added.first ?? result.alreadyPresent.first else { return }
+        guard playFirst, let first = result.touched.first else { return }
         play(first)
     }
 

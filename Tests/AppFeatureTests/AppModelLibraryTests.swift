@@ -65,7 +65,9 @@ struct AppModelLibraryTests {
         #expect(harness.model.nowPlayingID == nil)
     }
 
-    @Test func openingNewAndListedFilesPlaysTheFirstNewRow() async throws {
+    /// Spec 3.1: Finder's Open With and a drop on the Dock icon start playing the first file opened. A file that is
+    /// listed already is as much a file opened as a new one, so it plays when it comes first.
+    @Test func openingAListedFileFirstAndThenNewOnesPlaysTheListedRow() async throws {
         let harness = try AppHarness()
         defer { harness.tearDown() }
         let tracks = try await harness.addTracks(["a"])
@@ -74,8 +76,38 @@ struct AppModelLibraryTests {
         await harness.model.open([tracks[0].url] + files, playFirst: true)
 
         #expect(harness.library.tracks.map(\.displayName) == ["a.wav", "b.wav", "c.wav"])
+        #expect(harness.model.nowPlayingID == tracks[0].id)
+        #expect(harness.player.status == .playing)
+    }
+
+    @Test func openingNewFilesFirstAndThenAListedOnePlaysTheFirstNewRow() async throws {
+        let harness = try AppHarness()
+        defer { harness.tearDown() }
+        let tracks = try await harness.addTracks(["a"])
+        let files = try harness.makeFiles(["b", "c"])
+
+        await harness.model.open(files + [tracks[0].url], playFirst: true)
+
+        #expect(harness.library.tracks.map(\.displayName) == ["a.wav", "b.wav", "c.wav"])
         let firstNew = try #require(harness.library.tracks.dropFirst().first)
         #expect(harness.model.nowPlayingID == firstNew.id)
+        #expect(harness.player.status == .playing)
+    }
+
+    /// A file that cannot be opened is not a file opened: the first one that can be is the one that plays.
+    @Test func openingAFileThatCannotBeOpenedFirstPlaysTheNextOne() async throws {
+        let harness = try AppHarness()
+        defer { harness.tearDown() }
+        let tracks = try await harness.addTracks(["a"])
+        let files = try harness.makeFiles(["b"])
+        let notAudio = harness.files.url.appendingPathComponent("notes.wav")
+        try Data("not audio".utf8).write(to: notAudio)
+
+        await harness.model.open([notAudio, tracks[0].url] + files, playFirst: true)
+
+        #expect(harness.library.statusMessage == "1 file couldn't be opened")
+        #expect(harness.library.tracks.map(\.displayName) == ["a.wav", "b.wav"])
+        #expect(harness.model.nowPlayingID == tracks[0].id)
     }
 
     @Test func openingFilesThatCannotBeOpenedPlaysNothing() async throws {

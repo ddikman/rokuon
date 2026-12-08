@@ -14,6 +14,10 @@ public nonisolated struct AddResult: Equatable, Sendable {
     public var alreadyPresent: [Track]
     /// The files that could not be opened, as the caller named them.
     public var failed: [URL]
+    /// Every row the batch stands for, the new ones and the ones already listed together, in the order the files were
+    /// named, a folder at the place where it was named. The first of them is the first file opened. A file that could
+    /// not be opened is not here.
+    public var touched: [Track] = []
 }
 
 /// The list: its tracks, which are selected, and what to say about the last thing that went wrong. It saves itself
@@ -178,25 +182,28 @@ public final class LibraryStore {
             case .new(let track):
                 if let existing = rows[track.url.path] {
                     result.alreadyPresent.append(existing)
+                    result.touched.append(existing)
                 } else {
                     tracks.append(track)
                     rows[track.url.path] = track
                     result.added.append(track)
+                    result.touched.append(track)
                 }
             case .alreadyListed(let path):
                 // A row removed in the meantime leaves nothing to select.
                 if let existing = rows[path] {
                     result.alreadyPresent.append(existing)
+                    result.touched.append(existing)
                 }
             case .unreadable(let url):
                 result.failed.append(url)
             }
         }
 
-        let touched = Set((result.added + result.alreadyPresent).map(\.id))
-        if !touched.isEmpty {
-            selection = touched
-            scrollTarget = tracks.last { touched.contains($0.id) }?.id
+        let touchedIDs = Set(result.touched.map(\.id))
+        if !touchedIDs.isEmpty {
+            selection = touchedIDs
+            scrollTarget = tracks.last { touchedIDs.contains($0.id) }?.id
         }
         if !result.failed.isEmpty {
             let count = result.failed.count

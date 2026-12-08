@@ -138,6 +138,145 @@ struct LibraryStoreTests {
         #expect(store.scrollTarget == store.tracks.last?.id)
     }
 
+    // MARK: The order of a batch
+    //
+    // `touched` names the rows a batch stands for, the new ones and the ones already listed together, in the order the
+    // files were named, so the caller can tell which of them is the first file opened.
+
+    @Test func theRowsOfABatchComeInTheOrderTheFilesWereNamed() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let first = try ToneFile.make(named: "a", in: directory.url)
+        let second = try ToneFile.make(named: "b", in: directory.url)
+        let third = try ToneFile.make(named: "c", in: directory.url)
+        let (store, _) = makeStore()
+        await store.add([first, third])
+
+        let result = await store.add([third, second, first])
+
+        // The list is a, c, b: the new row is appended, and the order of the batch is not the order of the list.
+        #expect(store.tracks.map(\.displayName) == ["a.wav", "c.wav", "b.wav"])
+        #expect(result.touched.map(\.displayName) == ["c.wav", "b.wav", "a.wav"])
+        #expect(result.touched == [store.tracks[1], store.tracks[2], store.tracks[0]], "the rows of the list itself")
+        #expect(result.added.map(\.displayName) == ["b.wav"])
+        #expect(result.alreadyPresent.map(\.displayName) == ["c.wav", "a.wav"])
+    }
+
+    @Test func aListedFileNamedBeforeANewOneComesFirst() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let listed = try ToneFile.make(named: "a", in: directory.url)
+        let new = try ToneFile.make(named: "b", in: directory.url)
+        let (store, _) = makeStore()
+        await store.add([listed])
+
+        let result = await store.add([listed, new])
+
+        #expect(result.touched.map(\.displayName) == ["a.wav", "b.wav"])
+        #expect(result.added.map(\.displayName) == ["b.wav"])
+    }
+
+    @Test func aNewFileNamedBeforeAListedOneComesFirst() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let listed = try ToneFile.make(named: "a", in: directory.url)
+        let new = try ToneFile.make(named: "b", in: directory.url)
+        let (store, _) = makeStore()
+        await store.add([listed])
+
+        let result = await store.add([new, listed])
+
+        #expect(result.touched.map(\.displayName) == ["b.wav", "a.wav"])
+        #expect(result.added.map(\.displayName) == ["b.wav"])
+    }
+
+    /// A folder stands for the files inside it at the place where it is named.
+    @Test func aFolderStandsForItsFilesWhereItIsNamed() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let listed = try ToneFile.make(named: "a", in: directory.url)
+        let folder = directory.url.appendingPathComponent("Album", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        _ = try ToneFile.make(named: "one", in: folder)
+        _ = try ToneFile.make(named: "two", in: folder)
+
+        let (folderFirst, _) = makeStore()
+        await folderFirst.add([listed])
+        let afterTheFolder = await folderFirst.add([folder, listed])
+
+        let (listedFirst, _) = makeStore()
+        await listedFirst.add([listed])
+        let beforeTheFolder = await listedFirst.add([listed, folder])
+
+        #expect(afterTheFolder.touched.map(\.displayName) == ["one.wav", "two.wav", "a.wav"])
+        #expect(beforeTheFolder.touched.map(\.displayName) == ["a.wav", "one.wav", "two.wav"])
+    }
+
+    /// A file macOS cannot open is not a row, so it is not the first file opened either.
+    @Test func aFileThatCannotBeOpenedIsNotOneOfTheRows() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let fake = directory.url.appendingPathComponent("fake.mp3")
+        try Data("This is a text file, not audio.\n".utf8).write(to: fake)
+        let listed = try ToneFile.make(named: "a", in: directory.url)
+        let new = try ToneFile.make(named: "b", in: directory.url)
+        let (store, _) = makeStore()
+        await store.add([listed])
+
+        let result = await store.add([fake, listed, new])
+
+        #expect(result.failed == [fake])
+        #expect(result.touched.map(\.displayName) == ["a.wav", "b.wav"])
+    }
+
+    @Test func aBatchOfFilesThatCannotBeOpenedTouchesNoRow() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let fake = directory.url.appendingPathComponent("fake.mp3")
+        try Data("This is a text file, not audio.\n".utf8).write(to: fake)
+        let (store, _) = makeStore()
+
+        let result = await store.add([fake])
+        let nothing = await store.add([])
+
+        #expect(result.touched.isEmpty)
+        #expect(nothing.touched.isEmpty)
+    }
+
+    /// A file named twice, by two names for it, is one row at the place where it was named first.
+    @Test func aFileNamedTwiceIsReportedOnceWhereItWasNamedFirst() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let file = try ToneFile.make(named: "a", in: directory.url)
+        let other = try ToneFile.make(named: "b", in: directory.url)
+        let link = directory.url.appendingPathComponent("link.wav")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+        let (store, _) = makeStore()
+
+        let result = await store.add([link, other, file])
+
+        #expect(result.touched.map(\.displayName) == ["a.wav", "b.wav"])
+        #expect(result.touched == result.added)
+    }
+
+    /// Two adds of the same new file at once: whichever finishes second finds the row made by the first, and reports
+    /// that row as the one it touched.
+    @Test func twoAddsOfTheSameNewFileTouchTheSameRow() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let file = try ToneFile.make(named: "a", in: directory.url)
+        let (store, _) = makeStore()
+
+        async let firstAdd = store.add([file])
+        async let secondAdd = store.add([file])
+        let results = await [firstAdd, secondAdd]
+
+        #expect(store.tracks.count == 1)
+        #expect(results.map(\.touched) == [store.tracks, store.tracks])
+        #expect(results.flatMap(\.added) == store.tracks, "one of them made the row")
+        #expect(results.flatMap(\.alreadyPresent) == store.tracks, "the other found it")
+    }
+
     @Test func addExpandsFolders() async throws {
         let directory = try TemporaryDirectory()
         defer { directory.remove() }
