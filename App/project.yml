@@ -72,7 +72,8 @@ targets:
         # The same two settings the package applies to its UI targets (Package.swift: uiSwiftSettings).
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
-        # Not sandboxed (docs/adr/0003). Xcode silently drops the hardened runtime for ad-hoc signed builds.
+        # Not sandboxed (docs/adr/0003). Xcode drops the hardened runtime for ad-hoc signed Debug builds;
+        # an ad-hoc Release build (make release-build) and Developer ID builds keep it.
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_APP_SANDBOX: NO
         CODE_SIGN_ENTITLEMENTS: Rokuon.entitlements
