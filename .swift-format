@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "indentation": { "spaces": 4 },
+  "tabWidth": 4,
+  "lineLength": 120,
+  "maximumBlankLines": 1,
+  "respectsExistingLineBreaks": true,
+  "lineBreakBeforeEachArgument": true,
+  "lineBreakBeforeEachGenericRequirement": true,
+  "lineBreakAroundMultilineExpressionChainComponents": true,
+  "prioritizeKeepingFunctionOutputTogether": true,
+  "multilineTrailingCommaBehavior": "alwaysUsed",
+  "indentSwitchCaseLabels": false,
+  "spacesBeforeEndOfLineComments": 2,
+  "fileScopedDeclarationPrivacy": { "accessLevel": "private" },
+  "orderedImports": { "shouldGroupImports": true, "includeConditionalImports": false },
+  "rules": {
+    "AlwaysUseLowerCamelCase": true,
+    "OrderedImports": true,
+    "NeverForceUnwrap": true,
+    "NeverUseForceTry": true,
+    "NeverUseImplicitlyUnwrappedOptionals": true,
+    "UseEarlyExits": false,
+    "AllPublicDeclarationsHaveDocumentation": false
+  }
+}

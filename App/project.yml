@@ -1,0 +1,82 @@
+name: Rokuon
+
+options:
+  bundleIdPrefix: se.greycastle
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+# Project-level xcconfig: signing defaults + the optional git-ignored Local.xcconfig (see Config/Base.xcconfig).
+# Do not repeat CODE_SIGN_* / DEVELOPMENT_TEAM in `settings:` below: target-level settings override Local.xcconfig.
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+settings:
+  base:
+    # XcodeGen presets the project-level SWIFT_VERSION to 5.0.
+    SWIFT_VERSION: "6.0"
+
+packages:
+  Rokuon:
+    path: ..
+
+# Explicit shared scheme so `xcodebuild -scheme Rokuon` does not depend on Xcode auto-creating one.
+schemes:
+  Rokuon:
+    build:
+      targets:
+        Rokuon: all
+    run:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+
+targets:
+  Rokuon:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+    dependencies:
+      - package: Rokuon
+        product: AppFeature
+    # XcodeGen writes App/Info.plist from this block every time it runs; commit the generated file.
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Rokuon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        NSHumanReadableCopyright: "© 2026 David Dikman. MIT License."
+        NSMicrophoneUsageDescription: Rokuon records audio from the microphone you choose.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.audio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: se.greycastle.rokuon
+        PRODUCT_NAME: Rokuon
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        # The equivalent of what the package applies to its UI targets (Package.swift: uiSwiftSettings).
+        # SWIFT_APPROACHABLE_CONCURRENCY switches on a group of upcoming features, more than the package's two.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+        # Not sandboxed (docs/adr/0003). Xcode drops the hardened runtime for ad-hoc signed Debug builds;
+        # an ad-hoc Release build (make release-build) and Developer ID builds keep it.
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+        CODE_SIGN_ENTITLEMENTS: Rokuon.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

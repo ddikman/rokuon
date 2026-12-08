@@ -1,0 +1,13 @@
+// Committed build settings shared by every configuration.
+// Default: ad-hoc "Sign to Run Locally" (no Apple developer team needed, works on any machine / CI).
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+// Optional, git-ignored per-developer overrides (copy Local.xcconfig.example), e.g.:
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   CODE_SIGN_STYLE = Manual
+//   CODE_SIGN_IDENTITY = Developer ID Application
+// Style and identity must match: `Developer ID Application` needs Manual, `Apple Development` pairs with Automatic.
+// The `?` makes the include optional, so a missing file is not an error.
+#include? "Local.xcconfig"

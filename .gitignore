@@ -1,0 +1,25 @@
+.superpowers/
+
+# Worktrees that coding agents create for parallel work
+.claude/worktrees/
+.worktrees/
+
+# SwiftPM
+.build/
+.swiftpm/
+
+# xcodebuild output (`make app` builds into build/DerivedData)
+build/
+DerivedData/
+
+# Xcode per-user state
+xcuserdata/
+*.xcuserstate
+
+# Per-developer signing overrides (copy App/Config/Local.xcconfig.example)
+App/Config/Local.xcconfig
+
+# Release artefacts
+dist/
+
+.DS_Store

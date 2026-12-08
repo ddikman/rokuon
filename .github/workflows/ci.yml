@@ -1,0 +1,45 @@
+# Runs the same four commands a contributor runs locally (see AGENTS.md): lint, build, test, app.
+#
+# The runner image and the Xcode version are pinned to the toolchain the project is developed with. `swift format` ships
+# with Xcode and its rules change between versions, so a floating "latest" could fail the strict lint with no change to
+# the code. Move both pins together when the project moves to a newer Xcode.
+name: CI
+
+on:
+  # A branch is checked through its pull request, so `push` is for main only: with both, a branch that has an open pull
+  # request would run every check twice.
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, build, test, app
+    # GitHub's Xcode 27 image, which runs macOS 27. Its macOS 26 image carries Xcode 26 only.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # The image's default Xcode is an older 27; the project is developed with 27.2 (Swift 6.4). The versions are
+      # printed so that a run's log says what it ran with.
+      - name: Select Xcode 27.2
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app
+          xcodebuild -version
+          swift --version
+
+      - name: Lint
+        run: make lint
+
+      - name: Build
+        run: make build
+
+      - name: Test
+        run: make test
+
+      - name: Build the app
+        run: make app
