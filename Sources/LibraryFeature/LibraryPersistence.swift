@@ -28,7 +28,9 @@ public nonisolated struct FileLibraryPersistence: LibraryPersistence {
     }
 
     /// A file that cannot be read, or is not a list this version understands, is never an error and never thrown
-    /// away: it is renamed to `library.corrupt.json` beside it and the list starts empty.
+    /// away: it is renamed to `library.corrupt.json` beside it and the list starts empty. When that name is taken by an
+    /// earlier one it gets the next free name, `library.corrupt 2.json`, `library.corrupt 3.json` and so on, so no copy
+    /// that was set aside is ever replaced.
     public func load() throws -> [Track] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             return []
@@ -56,15 +58,15 @@ public nonisolated struct FileLibraryPersistence: LibraryPersistence {
         try data.write(to: fileURL, options: .atomic)
     }
 
-    /// Both files are the app's own, so an older `library.corrupt.json` gives way to the newer one.
+    /// Renames the bad list beside itself and removes nothing. A copy set aside earlier can be the only copy of a good
+    /// list, such as one a newer build wrote, so a taken name is never freed: the bad list takes the next free one.
+    /// `moveItem` refuses to replace a file, so even a name that is taken between the choice and the rename is kept.
     private func setAside() throws {
         let name = fileURL.deletingPathExtension().lastPathComponent
         let fileExtension = fileURL.pathExtension
         let corruptName = fileExtension.isEmpty ? "\(name).corrupt" : "\(name).corrupt.\(fileExtension)"
-        let corruptURL = fileURL.deletingLastPathComponent().appendingPathComponent(corruptName)
-        if FileManager.default.fileExists(atPath: corruptURL.path) {
-            try FileManager.default.removeItem(at: corruptURL)
-        }
+        let folder = fileURL.deletingLastPathComponent()
+        let corruptURL = FileNaming.uniqueURL(for: folder.appendingPathComponent(corruptName))
         try FileManager.default.moveItem(at: fileURL, to: corruptURL)
     }
 

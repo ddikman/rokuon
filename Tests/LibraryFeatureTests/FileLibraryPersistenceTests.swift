@@ -112,19 +112,55 @@ struct FileLibraryPersistenceTests {
         }
     }
 
-    /// Both files are the app's own, so the latest bad list takes the place of an older one.
-    @Test func aNewCorruptFileReplacesAnOlderOne() throws {
+    /// The copy set aside earlier can be the only copy of a good list (one a newer build wrote, say), so a later bad
+    /// list is kept beside it under the next free name, and the first copy stays as it was.
+    @Test func aSecondCorruptFileIsKeptBesideTheFirst() throws {
         try withLibraryFolder { folder, persistence in
-            try Data("old".utf8).write(to: folder.appendingPathComponent("library.corrupt.json"))
-            try Data("new".utf8).write(to: folder.appendingPathComponent("library.json"))
+            try Data("first".utf8).write(to: folder.appendingPathComponent("library.json"))
+            _ = try persistence.load()
+            try Data("second".utf8).write(to: folder.appendingPathComponent("library.json"))
 
             let loaded = try persistence.load()
-            let setAside = try text(of: folder.appendingPathComponent("library.corrupt.json"))
+            let first = try text(of: folder.appendingPathComponent("library.corrupt.json"))
+            let second = try text(of: folder.appendingPathComponent("library.corrupt 2.json"))
             let remaining = try names(in: folder)
 
             #expect(loaded.isEmpty)
-            #expect(setAside == "new")
-            #expect(remaining == ["library.corrupt.json"])
+            #expect(first == "first")
+            #expect(second == "second")
+            #expect(remaining == ["library.corrupt 2.json", "library.corrupt.json"])
+        }
+    }
+
+    @Test func aThirdCorruptFileIsKeptToo() throws {
+        try withLibraryFolder { folder, persistence in
+            for contents in ["first", "second", "third"] {
+                try Data(contents.utf8).write(to: folder.appendingPathComponent("library.json"))
+                _ = try persistence.load()
+            }
+
+            let first = try text(of: folder.appendingPathComponent("library.corrupt.json"))
+            let second = try text(of: folder.appendingPathComponent("library.corrupt 2.json"))
+            let third = try text(of: folder.appendingPathComponent("library.corrupt 3.json"))
+            let remaining = try names(in: folder)
+
+            #expect([first, second, third] == ["first", "second", "third"])
+            #expect(remaining == ["library.corrupt 2.json", "library.corrupt 3.json", "library.corrupt.json"])
+        }
+    }
+
+    /// A list from a newer build is set aside like any other, and a later bad list does not push it out.
+    @Test func aListFromANewerVersionIsNotPushedOutByALaterBadOne() throws {
+        try withLibraryFolder { folder, persistence in
+            let newer = #"{"version": 2, "tracks": []}"#
+            try Data(newer.utf8).write(to: folder.appendingPathComponent("library.json"))
+            _ = try persistence.load()
+            try Data("not json".utf8).write(to: folder.appendingPathComponent("library.json"))
+
+            _ = try persistence.load()
+
+            #expect(try text(of: folder.appendingPathComponent("library.corrupt.json")) == newer)
+            #expect(try text(of: folder.appendingPathComponent("library.corrupt 2.json")) == "not json")
         }
     }
 
