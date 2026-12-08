@@ -9,8 +9,8 @@ nonisolated struct CaptureFormat: Equatable, Sendable {
     let channels: Int
 
     /// - Parameters:
-    ///   - sampleRate: The microphone's own rate. One that is missing or is not a rate gets the fallback. A fast
-    ///     microphone keeps its rate: `CaptureSettings` caps it for AAC.
+    ///   - sampleRate: The microphone's own rate. One that is missing or is not a rate gets the fallback. Any other
+    ///     rate is kept, however odd or fast: `CaptureSettings` moves it to one AAC has when the format is M4A.
     ///   - channels: The microphone's own channel count, from one to two. A recording is mono or stereo: more
     ///     channels need a channel layout in the settings, which they do not carry, and AVFoundation cannot describe
     ///     such a format from them.
