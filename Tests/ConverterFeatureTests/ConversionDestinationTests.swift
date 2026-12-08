@@ -133,37 +133,23 @@ struct ConversionDestinationTests {
         #expect(resolved.url == directory.url.appendingPathComponent("a 3.wav"))
     }
 
-    /// Makes a folder that cannot be written to, runs `body`, and makes the folder writable again so the temporary
-    /// directory around it can be removed.
-    private func withReadOnlyFolder(
-        named name: String,
-        in directory: URL,
-        _ body: (URL) throws -> Void,
-    ) throws {
-        let folder = directory.appendingPathComponent(name, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-        try touch("a.mp3", in: folder)
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
-        try body(folder)
-    }
-
     @Test func aReadOnlySourceFolderSendsTheOutputToTheFallback() throws {
         let directory = try TemporaryDirectory()
         defer { directory.remove() }
         let fallback = directory.url.appendingPathComponent("fallback", isDirectory: true)
         try FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: false)
 
-        try withReadOnlyFolder(named: "locked", in: directory.url) { folder in
-            let resolved = try ConversionDestination.resolve(
-                source: folder.appendingPathComponent("a.mp3"),
-                format: .wav,
-                fallbackDirectory: { fallback },
-            )
+        let locked = try ReadOnlyFolder(named: "locked", in: directory.url)
+        defer { locked.restore() }
 
-            #expect(resolved.url == fallback.appendingPathComponent("a.wav"))
-            #expect(resolved.usedFallback)
-        }
+        let resolved = try ConversionDestination.resolve(
+            source: locked.file("a.mp3"),
+            format: .wav,
+            fallbackDirectory: { fallback },
+        )
+
+        #expect(resolved.url == fallback.appendingPathComponent("a.wav"))
+        #expect(resolved.usedFallback)
     }
 
     @Test func theNameIsMadeUniqueInTheFallbackToo() throws {
@@ -173,16 +159,17 @@ struct ConversionDestinationTests {
         try FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: false)
         try touch("a.wav", in: fallback)
 
-        try withReadOnlyFolder(named: "locked", in: directory.url) { folder in
-            let resolved = try ConversionDestination.resolve(
-                source: folder.appendingPathComponent("a.mp3"),
-                format: .wav,
-                fallbackDirectory: { fallback },
-            )
+        let locked = try ReadOnlyFolder(named: "locked", in: directory.url)
+        defer { locked.restore() }
 
-            #expect(resolved.url == fallback.appendingPathComponent("a 2.wav"))
-            #expect(resolved.usedFallback)
-        }
+        let resolved = try ConversionDestination.resolve(
+            source: locked.file("a.mp3"),
+            format: .wav,
+            fallbackDirectory: { fallback },
+        )
+
+        #expect(resolved.url == fallback.appendingPathComponent("a 2.wav"))
+        #expect(resolved.usedFallback)
     }
 
     /// When even the fallback folder cannot be made, the file is reported as one that could not be written, with the
@@ -191,14 +178,15 @@ struct ConversionDestinationTests {
         let directory = try TemporaryDirectory()
         defer { directory.remove() }
 
-        try withReadOnlyFolder(named: "locked", in: directory.url) { folder in
-            #expect(throws: ConversionError.writeFailed("a.flac")) {
-                try ConversionDestination.resolve(
-                    source: folder.appendingPathComponent("a.mp3"),
-                    format: .flac,
-                    fallbackDirectory: { throw CocoaError(.fileWriteNoPermission) },
-                )
-            }
+        let locked = try ReadOnlyFolder(named: "locked", in: directory.url)
+        defer { locked.restore() }
+
+        #expect(throws: ConversionError.writeFailed("a.flac")) {
+            try ConversionDestination.resolve(
+                source: locked.file("a.mp3"),
+                format: .flac,
+                fallbackDirectory: { throw CocoaError(.fileWriteNoPermission) },
+            )
         }
     }
 }
