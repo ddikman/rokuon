@@ -75,7 +75,9 @@ Each feature folder holds, side by side:
 - Swift Testing only: `import Testing`, `@Test`, `#expect`. Write the test first and watch it go red.
 - Drive models through their public API with fakes at the seams. Test engines that need no hardware against real files in a temporary directory (`TemporaryDirectory`, `ToneFile`) and remove it afterwards.
 - Touch only the repo and your own temporary directory: no microphone, network, `~/Music` or `~/Library`, and no audible sound. The one real-microphone test runs only with `ROKUON_MIC_TESTS=1`; agents never set it.
+- Preferences in a test go in a `UserDefaults` suite named by a path inside the test's temporary directory (`RecorderModelHarness`). A plain suite name leaves a file in `~/Library/Preferences`.
 - Time comes from an injected clock or `Ticker` (`ManualTicker` in tests). `sleep` has no place in a test.
+- Tests run in parallel on a thread pool as wide as the machine has cores (three on CI). A test that blocks a pool thread from async code (a semaphore wait, `Thread.sleep`) can hang the whole run. Where a blocking gate is the only way (`GatedPersistence`), put those tests in one `@Suite(.serialized)` so only one thread is ever parked.
 - UI modules' test targets are main-actor by default, so tests call UI code directly.
 - Test output stays clean: no warnings, no stray prints.
 
