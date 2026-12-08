@@ -252,13 +252,18 @@ struct LibraryStoreLoadingTests {
     ///
     /// A held read keeps a thread of the pool the tests run on until its test lets it go, and that test needs a free
     /// thread of the pool to get as far as letting it go. A machine with few cores has few threads, so with three
-    /// reads held at once on three threads nothing in the run can go on, and it waits for ever. These tests therefore
-    /// run one at a time, each holding one read: one thread of a pool that has at least two. `GatedPersistence`
-    /// records an issue when a second read is held while one already is, so that a gated test put outside this suite
-    /// fails on any machine and not only on a small one.
+    /// reads held at once on three threads nothing in the run can go on until the gates give up: each lets its read go
+    /// after 30 s and records an issue, so the run stalls for that long and then fails. These tests therefore run one
+    /// at a time, each holding one read: one thread of a pool that has at least two. `GatedPersistence` records an
+    /// issue as soon as a second read is held while one already is, so that a gated test put outside this suite fails
+    /// on any machine and not only on a small one.
     @Suite(.serialized)
     struct GatedReads {
-        /// A file opened while the list is still being read joins the saved rows. The read must not replace it.
+        /// A file opened while the list is still being read ends up after the saved rows, the result names the row that
+        /// is in the list, and that row is selected. That is the end state of the two overlapping, and it is all this
+        /// checks: it comes out the same if `add` does not wait for the read and its file just takes longer to prepare
+        /// than the read takes to finish, so taking that wait out of `add` leaves this test passing.
+        /// `addWithoutLoadKeepsTheSavedList` is the test that fails when `add` stops waiting for the read.
         @Test func addDuringLoadIsKept() async throws {
             let directory = try TemporaryDirectory()
             defer { directory.remove() }

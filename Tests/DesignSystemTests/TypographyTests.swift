@@ -20,7 +20,10 @@ struct TypographyTests {
             (.mono, 12, .monospaced, 0, false),
             (.monoLarge, 28, .monospaced, 0, false),
         ]
-        #expect(Set(spec.map(\.style)) == Set(RokuonTextStyle.allCases), "every style has a row, and only once")
+        // The set sees a style with no row, and the count sees a row that is there twice: only the two together say
+        // that every style has a row, and only once.
+        #expect(Set(spec.map(\.style)) == Set(RokuonTextStyle.allCases), "every style has a row")
+        #expect(spec.count == RokuonTextStyle.allCases.count, "no style has two rows")
         for row in spec {
             #expect(row.style.size == row.size, "\(row.style) size")
             #expect(row.style.face == row.face, "\(row.style) face")

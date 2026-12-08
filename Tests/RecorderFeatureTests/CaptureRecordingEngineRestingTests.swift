@@ -23,15 +23,19 @@ struct CaptureRecordingEngineRestingTests {
         #expect(engine.level == 0)
     }
 
-    @Test func theDevicesListedHaveANameAndAUniqueId() {
+    /// A smoke test: the devices are listed and the call returns. What it lists is the machine's business, and a machine
+    /// with no input device, a build server for one, lists none, so then nothing is checked. Wherever a device is
+    /// listed, it has a name and an id of its own.
+    @Test func smokeTestTheDevicesListedHaveANameAndAUniqueId() {
         let devices = CaptureRecordingEngine().availableDevices()
         #expect(devices.allSatisfy { !$0.id.isEmpty && !$0.name.isEmpty })
         #expect(Set(devices.map(\.id)).count == devices.count)
     }
 
-    /// The system's own answer, mapped. Whatever it is on the machine that runs the test, reading it does not ask.
-    @Test func thePermissionIsReadFromTheSystemWithoutAsking() {
-        let permission = CaptureRecordingEngine().permission
-        #expect([MicrophonePermission.undetermined, .granted, .denied].contains(permission))
+    /// A smoke test: the permission is read from the system and the call returns. It checks no answer, because which
+    /// of the three it is belongs to the machine: it is the permission of the program that runs the tests. Reading it
+    /// never asks.
+    @Test func smokeTestThePermissionIsReadWithoutAsking() {
+        _ = CaptureRecordingEngine().permission
     }
 }

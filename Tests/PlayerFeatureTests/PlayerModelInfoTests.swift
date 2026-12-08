@@ -11,6 +11,10 @@ import Testing
 ///
 /// Nothing here sleeps or polls. A read that a test holds sits inside the loader until the test lets it go, and the
 /// test knows it is there because the loader says so.
+///
+/// A held read is a semaphore wait that keeps one thread of the pool the tests run on until its test lets it go. The
+/// suite runs one test at a time, as `AGENTS.md` asks of such tests, so it never parks more than one thread.
+@Suite(.serialized)
 struct PlayerModelInfoTests {
     private let engine = FakePlaybackEngine(duration: 10)
     private let ticker = ManualTicker()
