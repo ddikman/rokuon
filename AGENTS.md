@@ -59,7 +59,7 @@ Features meet only in `AppFeature`, by passing `URL`s and closures; they never i
 Each feature folder holds, side by side:
 
 1. One `@Observable` main-actor model (`LibraryStore`, `PlayerModel`, `RecorderModel`, `ConverterModel`). Views are thin and read it.
-2. A `Sendable` protocol, the seam over hardware and I/O (`PlaybackEngine`, `RecordingEngine`, `ConversionEngine`, `LibraryPersistence`).
+2. A protocol, the seam over hardware and I/O (`PlaybackEngine`, `RecordingEngine`, `ConversionEngine`, `LibraryPersistence`).
 3. The live engine behind the seam, passed to the model's initialiser as a default. Dependencies arrive through initialisers; there are no singletons and no global mutable state.
 4. A `public` fake of the seam (`FakePlaybackEngine`) for tests, previews and `AppFeature`.
 5. Views, built from `DesignSystem` only.

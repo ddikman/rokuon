@@ -84,11 +84,11 @@ Each feature registers its scenes in `Sources/PreviewRenderer/Scenes+<Feature>.s
 
 A slice is a feature module end to end. Work in this order; it is done when the Definition of Done in `AGENTS.md` is ticked.
 
-1. **Name it** `<Name>Feature`, after what the user does. If it seems to need another feature's data, pass a `URL` or a closure through `AppFeature` instead of a dependency.
-2. **Declare the targets** in `Package.swift`: a target `<Name>Feature` depending on `RokuonCore` and `DesignSystem` only, and a test target `<Name>FeatureTests` depending on the feature, `RokuonCore` and `RokuonTestSupport`, both with `uiSwiftSettings`. Add the feature to `AppFeature`, `PreviewRenderer` and `AppFeatureTests`. A new module needs an ADR the maintainer has approved first.
-3. **Lay out the folder** `Sources/<Name>Feature/` with files side by side, named for what they are: the engine protocol, the live engine, the `public` fake, the model, the views and the preview factory. No `Models/`, `Views/` or `Services/` folders.
+1. **Name it** after what the user does, with one short word such as `Library` or `Player`. `<Feature>` below stands for that word, so the module is `<Feature>Feature` (`LibraryFeature`). If it seems to need another feature's data, pass a `URL` or a closure through `AppFeature` instead of a dependency.
+2. **Declare the targets** in `Package.swift`: a target `<Feature>Feature` depending on `RokuonCore` and `DesignSystem` only, and a test target `<Feature>FeatureTests` depending on the feature, `RokuonCore` and `RokuonTestSupport`, both with `uiSwiftSettings`. Add the feature to `AppFeature`, `PreviewRenderer` and `AppFeatureTests`. A new module needs an ADR the maintainer has approved first.
+3. **Lay out the folder** `Sources/<Feature>Feature/` with files side by side, named for what they are: the engine protocol, the live engine, the `public` fake, the model, the views and the preview factory. No `Models/`, `Views/` or `Services/` folders.
 4. **Write the model tests first**, against the fake engine, and watch them go red. Then write the model until they pass. Test the live engine only where it needs no hardware, against real files in a temporary directory.
 5. **Build the views** from `DesignSystem` tokens and controls. Give every interactive control an accessibility label and honour Reduce Motion.
-6. **Add the scenes**: `Scenes+<Name>.swift` in `PreviewRenderer`. Run `make previews`, look at the PNGs and fix what looks wrong.
+6. **Add the scenes**: `Scenes+<Feature>.swift` in `PreviewRenderer`. Run `make previews`, look at the PNGs and fix what looks wrong.
 7. **Wire it in `AppFeature`**: construct the live engine in `AppModel.live()` and the fake in `AppModel.preview(_:)`, connect the closures, add menu commands, and test the cross-feature behaviour in `AppFeatureTests`.
-8. **Finish**: run `make lint && make build && make test && make app`, update this file if the structure changed, and commit with a Conventional message such as `feat(<name>): ...`.
+8. **Finish**: run `make lint && make build && make test && make app`, update this file if the structure changed, and commit with a Conventional message whose scope is the lower-case feature word, such as `feat(library): ...`.
