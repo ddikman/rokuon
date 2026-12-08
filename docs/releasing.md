@@ -32,7 +32,7 @@ CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = Developer ID Application
 ```
 
-`Local.xcconfig` is git-ignored. While it exists, every build uses it, including `make app`, so comment the three lines out (or switch to the development lines in the example) when you go back to everyday work. `scripts/release.sh` reads the last active assignment of each of the three settings, which is the one Xcode uses, and refuses to run unless they are `Manual`, `Developer ID Application` and a team id of ten capital letters and digits that is not the placeholder. `make release-build` ignores the file and signs ad-hoc.
+`Local.xcconfig` is git-ignored. While it exists, every build uses it, including `make app`, so comment the three lines out (or switch to the development lines in the example) when you go back to everyday work. `scripts/release.sh` reads the last active assignment of each of the three settings and refuses to run unless they are `Manual`, `Developer ID Application` and a team id of ten capital letters and digits that is not the placeholder. It does not read conditional lines such as `CODE_SIGN_IDENTITY[sdk=macosx*] = ...`, which Xcode would apply on top of the plain ones, so keep those out of the file. `make release-build` ignores the file and signs ad-hoc.
 
 ### 3. Notary credentials
 
@@ -86,5 +86,5 @@ The version number goes to `xcodebuild` on the command line and is written to no
 - **Apple did not accept the app.** Run the `xcrun notarytool log <submission id> --keychain-profile rokuon-notary` command the script prints. A binary that is not signed with the hardened runtime and a secure timestamp is the usual cause.
 - **notarytool stopped before Apple gave a result.** Its own message, printed just above the script's, says why. The usual causes are a keychain profile that does not exist or was stored with the wrong password (repeat step 3 of the one-time setup, or set `NOTARY_PROFILE`) and no connection.
 - **notarytool printed `Accepted` but exited with an error.** The script does not trust the word alone, so it stops before stapling. Read the message above the script's, then run the script again.
-- **The zip already exists.** `dist/Rokuon-<version>.zip` is never replaced. Move the old file away or release another version. If the script says it could not put the zip there at the end, the finished zip is still at `build/release/Rokuon-<version>.zip`.
+- **The zip already exists.** `dist/Rokuon-<version>.zip` is never replaced. Move the old file away or release another version. If the script says it could not put the zip there at the end, the finished, notarised zip is still at `build/release/Rokuon-<version>.zip`. Do not run the script again, because the next run clears `build/release/` and notarises from the start. Move away whatever now sits at `dist/Rokuon-<version>.zip`, then put the finished zip there yourself with `mv -n build/release/Rokuon-<version>.zip dist/` (`-n` replaces nothing).
 - **The script stops at a check.** The message says what to do. Nothing was built yet.
