@@ -169,6 +169,28 @@ public nonisolated struct AudioFileConversionEngine: ConversionEngine {
 
         try Task.checkCancellation()
         output.close()
+        try checkItReads(destination, sourceHadAudio: totalFrames > 0, sourceName: sourceName)
         progress(1)
+    }
+
+    /// Opens the finished file again. A writer that says nothing can still leave a file that does not work: Apple's FLAC
+    /// writer leaves only a header, which no reader opens, when the source is very short. Where the limit lies is the
+    /// platform's business and may differ elsewhere, so it is not assumed: every output is opened, and one that does not
+    /// open, or holds no audio although the source did, is a failed conversion. It is removed by the caller, as any
+    /// other failure is.
+    private static func checkItReads(_ destination: URL, sourceHadAudio: Bool, sourceName: String) throws {
+        let written: AVAudioFile
+        do {
+            written = try AVAudioFile(forReading: destination)
+        } catch {
+            logger.error(
+                "\(destination.lastPathComponent) cannot be read back: \(String(describing: error), privacy: .public)"
+            )
+            throw ConversionError.conversionFailed(sourceName)
+        }
+        guard written.length > 0 || !sourceHadAudio else {
+            logger.error("\(destination.lastPathComponent) holds no audio although \(sourceName) does")
+            throw ConversionError.conversionFailed(sourceName)
+        }
     }
 }

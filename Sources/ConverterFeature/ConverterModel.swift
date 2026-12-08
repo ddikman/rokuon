@@ -258,8 +258,11 @@ public final class ConverterModel {
         )
     }
 
+    /// What the person reads for a file that failed. An error that is not one of the engine's own is told the same way
+    /// as a failed conversion, so the sentence is only written once.
     private static func reason(for error: Error, source: URL) -> String {
-        (error as? ConversionError)?.errorDescription ?? "Couldn't convert \(source.lastPathComponent)."
+        let error = (error as? ConversionError) ?? .conversionFailed(source.lastPathComponent)
+        return error.localizedDescription
     }
 
     /// Applies a progress report if it belongs to the file that is being converted. A late one, from a file that is done

@@ -395,18 +395,55 @@ struct AudioFileConversionEngineTests {
         #expect(values.dropLast().allSatisfy { $0 < 1 })
     }
 
-    /// A source with no audio in it has nothing to divide by, and still ends at exactly 1.
+    /// A source with no audio in it has nothing to divide by. When the new file opens, which it does with nothing in it,
+    /// the call ends at exactly 1. When the writer leaves nothing that opens (Apple's FLAC writer does), the call fails
+    /// as `.conversionFailed`, never reports 1, and leaves nothing behind.
     @Test(arguments: ConversionFormat.allCases)
     func aSourceWithoutFramesEndsAtOne(format: ConversionFormat) async throws {
         let directory = try TemporaryDirectory()
         defer { directory.remove() }
         let source = try ToneFile.make(.wav16, duration: 0, in: directory.url)
+        let destination = directory.url.appendingPathComponent("out.\(format.fileExtension)")
         let log = ProgressLog()
 
-        let output = try await convert(source, to: format, in: directory.url, log: log)
+        do {
+            try await AudioFileConversionEngine()
+                .convert(source, to: format, destination: destination, progress: { log.record($0) })
+        } catch {
+            #expect(error as? ConversionError == .conversionFailed("tone.wav"))
+            #expect(log.values.isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
+            return
+        }
 
         #expect(log.values == [1.0])
-        #expect(FileManager.default.fileExists(atPath: output.path))
+        #expect(try AVAudioFile(forReading: destination).length == 0)
+    }
+
+    /// Apple's FLAC writer leaves a header and no audio for a source of about 4 600 frames or fewer, and reports no
+    /// error. Which formats do that, and from how many frames on, is up to the platform, so the rule is what the person
+    /// is left holding: either the call fails and nothing is left at the destination, or the output opens and has audio.
+    @Test(arguments: ConversionFormat.allCases, [1, 100, 4_500, 5_000, 70_001])
+    func shortSourcesNeverLeaveAnUnreadableFile(format: ConversionFormat, frames: Int) async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let source = try ToneFile.make(.wav16, duration: Double(frames) / 44_100, in: directory.url)
+        let destination = directory.url.appendingPathComponent("out.\(format.fileExtension)")
+        let log = ProgressLog()
+
+        do {
+            try await AudioFileConversionEngine()
+                .convert(source, to: format, destination: destination, progress: { log.record($0) })
+        } catch {
+            #expect(error as? ConversionError == .conversionFailed("tone.wav"))
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
+            #expect(!log.values.contains(1))
+            return
+        }
+
+        #expect(log.values.last == 1.0)
+        let output = try AVAudioFile(forReading: destination)
+        #expect(output.length > 0)
     }
 
     /// The model calls the engine from the main actor. A two-hour file must not hold the main thread, so the work, and
