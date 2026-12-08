@@ -50,7 +50,7 @@ LibraryFeature      PlayerFeature      RecorderFeature     ConverterFeature
 
 Features never import each other. They expose plain values and closures, and `AppFeature` connects them: `AppModel` is the one place that knows about every feature.
 
-- When a track ends, the player calls its `onFinished` closure and `AppModel` plays the next playable track from the library.
+- When a track ends, the player calls its `onFinished` closure and `AppModel` plays the next playable track from the library. A file that cannot be played, at its start or in the middle, never calls it: the player stops, unloads the file and shows its message, and nothing advances.
 - Starting a recording calls the recorder's `onWillStart`, which `AppModel` uses to pause the player. A finished recording arrives through `onFinished`, and `AppModel` appends that file to the library without playing it.
 - "Convert To" hands the selected tracks' `URL`s to the converter, which knows nothing about tracks.
 - Quitting or closing the window goes through `AppModel.prepareForTermination()`: stop and save a running recording, cancel a running conversion, flush the library.
