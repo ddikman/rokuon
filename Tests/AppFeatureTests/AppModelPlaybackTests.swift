@@ -327,6 +327,44 @@ struct AppModelPlaybackTests {
         #expect(harness.player.errorMessage == nil)
     }
 
+    @Test func canPlayPauseIsFalseWithNothingToPlay() async throws {
+        let harness = try AppHarness()
+        defer { harness.tearDown() }
+        #expect(!harness.model.canPlayPause, "an empty list")
+
+        let tracks = try await harness.addTracks(["a"])
+        #expect(harness.model.canPlayPause, "a track to start")
+
+        try FileManager.default.removeItem(at: tracks[0].url)
+        harness.library.refreshAvailability()
+        harness.library.selection = []
+        #expect(!harness.model.canPlayPause, "the only file is gone and nothing is selected")
+    }
+
+    @Test func canPlayPauseIsTrueForASelectedRowEvenIfItsFileIsGone() async throws {
+        let harness = try AppHarness()
+        defer { harness.tearDown() }
+        let tracks = try await harness.addTracks(["a"])
+        try FileManager.default.removeItem(at: tracks[0].url)
+        harness.library.refreshAvailability()
+        harness.library.selection = [tracks[0].id]
+
+        // Playing it says why it cannot be played, which is more than a button that does nothing.
+        #expect(harness.model.canPlayPause)
+    }
+
+    @Test func canPlayPauseIsTrueWhileATrackIsLoadedAndFalseWhileRecording() async throws {
+        let harness = try AppHarness()
+        defer { harness.tearDown() }
+        let tracks = try await harness.addTracks(["a"])
+        harness.model.play(tracks[0])
+        #expect(harness.model.canPlayPause)
+
+        await harness.model.toggleRecording()
+
+        #expect(!harness.model.canPlayPause)
+    }
+
     @Test func playPauseWhilePlayingPauses() async throws {
         let harness = try AppHarness()
         defer { harness.tearDown() }

@@ -126,6 +126,18 @@ public final class AppModel {
         !recorder.isBusy
     }
 
+    /// Whether Play/Pause has anything to do: a file is loaded, or there is a row it would start. The window dims the
+    /// button and the menu item when there is nothing, which is an empty list or a list whose files are all gone.
+    var canPlayPause: Bool {
+        canControlPlayback && (player.isActive || trackToStart != nil)
+    }
+
+    /// The row Play starts when nothing is loaded: the first selected row, else the first row whose file is there. A
+    /// selected row whose file is gone is still chosen, so that playing it says why it cannot play.
+    private var trackToStart: Track? {
+        library.selectedTracks.first ?? library.firstPlayableTrack
+    }
+
     /// Whether there is a playable track after the one that is loaded.
     public var canGoNext: Bool {
         guard let id = nowPlayingID else { return false }
@@ -153,7 +165,7 @@ public final class AppModel {
         guard canControlPlayback else { return }
         if player.isActive {
             player.togglePlayPause()
-        } else if let track = library.selectedTracks.first ?? library.firstPlayableTrack {
+        } else if let track = trackToStart {
             play(track)
         }
     }
@@ -243,13 +255,17 @@ public final class AppModel {
 
     /// Shows the files of `ids` in Finder, in list order. A row whose file is gone has nothing to show.
     public func reveal(_ ids: Set<Track.ID>) {
-        let urls = presentFiles(of: ids)
-        guard !urls.isEmpty else { return }
-        revealInFinder(urls)
+        revealFiles(presentFiles(of: ids))
     }
 
     public func revealSelection() {
         reveal(library.selection)
+    }
+
+    /// Shows `urls` in Finder: the files of rows, and the files a conversion made, which are not in the list.
+    func revealFiles(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        revealInFinder(urls)
     }
 
     private func presentFiles(of ids: Set<Track.ID>) -> [URL] {

@@ -1,0 +1,105 @@
+import ConverterFeature
+import DesignSystem
+import LibraryFeature
+import SwiftUI
+
+/// The window's content, top to bottom as in spec 4.3: the header, the playlist, the conversion strip and the footer.
+///
+/// It reads `AppModel` and calls it, and decides nothing itself. A file dropped anywhere on the window is added to the
+/// list, and the window asks the model to load the saved list when it appears.
+public struct RootView: View {
+    private let model: AppModel
+
+    public init(model: AppModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            HeaderView(model: model)
+            Hairline()
+            PlaylistHeader(onAdd: addFiles)
+            LibraryView(
+                store: model.library,
+                nowPlayingID: model.nowPlayingID,
+                isPlaying: model.player.status == .playing,
+                onPlay: { model.play($0) },
+                onDelete: { model.remove($0) },
+            ) { ids in
+                RowMenu(model: model, ids: ids)
+            }
+            if let message = model.library.statusMessage {
+                InlineNotice(message, actionTitle: "Dismiss") {
+                    model.library.dismissStatus()
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.Spacing.l)
+                .padding(.vertical, Theme.Spacing.s)
+            }
+            ConversionStatusBar(model: model.converter) { model.revealFiles($0) }
+            Hairline()
+            FooterView(model: model)
+        }
+        .background(Theme.Palette.background)
+        // The title strip reaches the top edge of the window, under the traffic lights.
+        .ignoresSafeArea(.container, edges: .top)
+        .dropDestination(for: URL.self) { urls, _ in
+            openDropped(urls)
+        }
+        .task {
+            await model.start()
+        }
+    }
+
+    private func addFiles() {
+        OpenPanel.present { model.openInBackground($0, playFirst: false) }
+    }
+
+    /// A drop on the window adds what was dropped and plays nothing. Only files count: a link dragged from a browser is
+    /// not one.
+    private func openDropped(_ urls: [URL]) -> Bool {
+        let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty else { return false }
+        model.openInBackground(files, playFirst: false)
+        return true
+    }
+}
+
+/// `PLAYLIST` on the left and the button that adds files on the right.
+private struct PlaylistHeader: View {
+    let onAdd: () -> Void
+
+    var body: some View {
+        HStack {
+            SectionLabel("PLAYLIST")
+            Spacer(minLength: Theme.Spacing.m)
+            CircleIconButton(systemImage: "plus", label: "Add files", size: .small, action: onAdd)
+        }
+        .padding(.horizontal, Theme.Spacing.l)
+        .padding(.vertical, Theme.Spacing.s)
+    }
+}
+
+/// The context menu of the rows it was opened on.
+private struct RowMenu: View {
+    let model: AppModel
+    let ids: Set<Track.ID>
+
+    var body: some View {
+        Button("Play") {
+            if let track = model.library.tracks.first(where: { ids.contains($0.id) }) {
+                model.play(track)
+            }
+        }
+        .disabled(!model.canControlPlayback)
+        Menu("Convert To") {
+            ConvertMenuItems(sources: model.conversionSources(for: ids), model: model.converter)
+        }
+        Button("Show in Finder") {
+            model.reveal(ids)
+        }
+        Button("Remove from List") {
+            model.remove(ids)
+        }
+    }
+}
