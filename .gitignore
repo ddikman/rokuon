@@ -1,5 +1,9 @@
 .superpowers/
 
+# Worktrees that coding agents create for parallel work
+.claude/worktrees/
+.worktrees/
+
 # SwiftPM
 .build/
 .swiftpm/
