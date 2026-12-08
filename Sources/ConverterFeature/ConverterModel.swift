@@ -120,6 +120,8 @@ public final class ConverterModel {
     @ObservationIgnored private var runner: Task<Void, Never>?
     /// Set from Cancel until the cancelled batch is over, so that requests in between wait for a new batch.
     @ObservationIgnored private var isCancelling = false
+    /// What was asked for in that time. It starts a new batch once the cancelled one is over, unless Cancel is used again
+    /// first, which drops it.
     @ObservationIgnored private var requestsMadeWhileCancelling: [Request] = []
     /// Every file that is converted gets a number nobody else has had. A progress report carries the number of the file
     /// it belongs to, and is only applied while that file is the current one.
@@ -166,8 +168,13 @@ public final class ConverterModel {
 
     /// Stops the file that is being converted, which removes what it had written, and drops the files behind it. Files
     /// that were finished stay.
+    ///
+    /// A second Cancel, while the first is still winding up, also drops whatever was asked for since. Left alone, those
+    /// requests would start a new batch, and an app that cancels and waits as it quits would wait for it.
     public func cancel() {
-        guard let runner, !isCancelling else { return }
+        guard let runner else { return }
+        requestsMadeWhileCancelling = []
+        guard !isCancelling else { return }
         isCancelling = true
         runner.cancel()
     }

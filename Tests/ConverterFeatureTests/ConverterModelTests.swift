@@ -557,6 +557,37 @@ struct ConverterModelTests {
         #expect(engine.requests.map(\.source) == sources)
     }
 
+    /// A second Cancel, made while the first is still winding up, drops what was asked for in between as well. Without
+    /// that, a quit, which cancels and then waits, would wait for a whole new batch that was queued during the wind-up.
+    /// Once the held file has been cancelled the engine lets everything through, so a request that was not dropped
+    /// shows up as a call. A Cancel with nothing queued, or when nothing is left to cancel, is harmless.
+    @Test func cancelWhileCancellingDropsLaterRequests() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let sources = try makeSources(["a.mp3", "b.mp3"], in: directory.url)
+        let engine = FakeConversionEngine()
+        engine.holdsUntilReleased = true
+        let model = ConverterModel(engine: engine, fallbackDirectory: { directory.url })
+
+        model.convert([sources[0]], to: .wav)
+        await engine.waitForRequests(1)
+        model.cancel()
+        model.convert([sources[1]], to: .aiff)
+        model.cancel()
+        engine.holdsUntilReleased = false
+        model.cancel()
+        await model.waitUntilIdle()
+        model.cancel()
+
+        let summary = try #require(finishedSummary(of: model))
+        #expect(summary.wasCancelled)
+        #expect(summary.headline == "Conversion cancelled")
+        #expect(summary.converted.isEmpty)
+        #expect(engine.requests.map(\.source) == [sources[0]])
+        #expect(!model.isRunning)
+        #expect(!FileManager.default.fileExists(atPath: directory.url.appendingPathComponent("b.aiff").path))
+    }
+
     // MARK: The fallback folder
 
     @Test func fallbackFolderIsReported() async throws {
