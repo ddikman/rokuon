@@ -1,3 +1,5 @@
+import SwiftUI
+
 /// The pure part of the block meter: how many blocks a level lights, and which of them mean clipping.
 public nonisolated enum BlockMeterMath {
     /// The number of blocks lit by `level`, from 0 (none) to 1 (all of `blocks`), rounded to the nearest block.
@@ -11,5 +13,71 @@ public nonisolated enum BlockMeterMath {
     /// Whether the block at `index` (0 is the quietest) is one of the last two, which turn coral when lit.
     public static func isClipBlock(index: Int, blocks: Int) -> Bool {
         index >= max(blocks - 2, 0) && index < blocks
+    }
+}
+
+/// A row of square blocks that light up with the input level: lime, and coral for the last two when the level clips.
+///
+/// It fills the width it is given and is as tall as one block. `level` runs from 0 to 1.
+public struct BlockMeter: View {
+    private let level: Float
+    private let blocks: Int
+
+    public init(level: Float, blocks: Int = 24) {
+        self.level = level
+        self.blocks = blocks
+    }
+
+    public var body: some View {
+        let lit = BlockMeterMath.litBlocks(level: level, blocks: blocks)
+        let clipStart = max(blocks - 2, 0)
+        ZStack {
+            MeterBlocksShape(blocks: blocks, range: 0..<blocks).fill(Theme.Palette.hairline)
+            MeterBlocksShape(blocks: blocks, range: 0..<min(lit, clipStart)).fill(Theme.Palette.accent)
+            MeterBlocksShape(blocks: blocks, range: clipStart..<max(lit, clipStart)).fill(Theme.Palette.recording)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Input level")
+        .accessibilityValue("\(Int((min(max(level.isNaN ? 0 : level, 0), 1) * 100).rounded())) percent")
+    }
+}
+
+/// Some of the blocks of a meter, all the same size. Giving the lit and unlit blocks a shape each lets them share one
+/// layout, so they always line up.
+nonisolated struct MeterBlocksShape: Shape {
+    let blocks: Int
+    /// The blocks to draw, by index from the left.
+    let range: Range<Int>
+
+    private static let gap = Theme.Spacing.xxs
+    /// The width of a block when the meter is not told how wide to be.
+    private static let idealBlockSide: CGFloat = 12
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard blocks > 0 else { return path }
+        let side = Self.side(forWidth: rect.width, blocks: blocks)
+        let corner = CGSize(width: side * 0.25, height: side * 0.25)
+        for index in range.clamped(to: 0..<blocks) {
+            let frame = CGRect(
+                x: rect.minX + CGFloat(index) * (side + Self.gap),
+                y: rect.midY - side / 2,
+                width: side,
+                height: side,
+            )
+            path.addRoundedRect(in: frame, cornerSize: corner, style: .continuous)
+        }
+        return path
+    }
+
+    /// The meter is as tall as one block, so its height follows from its width.
+    func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize {
+        let width = proposal.width ?? CGFloat(blocks) * Self.idealBlockSide + CGFloat(max(blocks - 1, 0)) * Self.gap
+        return CGSize(width: width, height: Self.side(forWidth: width, blocks: blocks))
+    }
+
+    private static func side(forWidth width: CGFloat, blocks: Int) -> CGFloat {
+        guard blocks > 0 else { return 0 }
+        return max((width - gap * CGFloat(blocks - 1)) / CGFloat(blocks), 0)
     }
 }

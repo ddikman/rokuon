@@ -4,13 +4,6 @@ import Testing
 @testable import DesignSystem
 
 struct ThemeTests {
-    /// Resolves a colour the way SwiftUI does at draw time and returns its gamma-encoded sRGB bytes as `0xRRGGBB`.
-    private func hex(of color: Color) -> UInt32 {
-        let resolved = color.resolve(in: EnvironmentValues())
-        func byte(_ component: Float) -> UInt32 { UInt32((component * 255).rounded()) }
-        return byte(resolved.red) << 16 | byte(resolved.green) << 8 | byte(resolved.blue)
-    }
-
     @Test func hexColourComponents() {
         let resolved = Color(hex: 0xBAEE2B).resolve(in: EnvironmentValues())
         #expect(abs(resolved.red - 186.0 / 255.0) < 0.002)
@@ -36,7 +29,7 @@ struct ThemeTests {
         ]
         for token in spec {
             #expect(
-                hex(of: token.color) == token.hex,
+                ResolvedColour(token.color).hex == token.hex,
                 "\(token.name) should be #\(String(token.hex, radix: 16, uppercase: true))",
             )
         }

@@ -43,7 +43,8 @@ public nonisolated enum Theme {
         public static let xxl: CGFloat = 32
     }
 
-    /// Corner radii in points. Buttons and bars are capsules and have no radius token. Corners are continuous.
+    /// Corner radii in points. Buttons and bars are capsules and have no radius token. Corners are continuous, but a
+    /// capsule is drawn with `Capsule(style: .circular)`: stroked, a continuous one leaves stray tick marks at its ends.
     public nonisolated enum Radius {
         public static let chip: CGFloat = 6
         public static let row: CGFloat = 10
