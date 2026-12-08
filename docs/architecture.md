@@ -53,7 +53,9 @@ Features never import each other. They expose plain values and closures, and `Ap
 - When a track ends, the player calls its `onFinished` closure and `AppModel` plays the next playable track from the library. A file that cannot be played, at its start or in the middle, never calls it: the player stops, unloads the file and shows its message, and nothing advances.
 - Starting a recording calls the recorder's `onWillStart`, which `AppModel` uses to pause the player. A finished recording arrives through `onFinished`, and `AppModel` appends that file to the library without playing it.
 - "Convert To" hands the selected tracks' `URL`s to the converter, which knows nothing about tracks.
-- Quitting or closing the window goes through `AppModel.prepareForTermination()`: stop and save a running recording, cancel a running conversion, flush the library.
+- Quitting or closing the window goes through `AppModel.prepareForTermination()`, which `AppDelegate` runs while it asks the system to wait: stop and save a running recording, cancel a running conversion, flush the library. From the moment it starts, nothing new is accepted.
+- Files that Finder opens with the app, or that are dropped on its Dock icon, arrive in `AppDelegate.application(_:open:)`, and `AppModel` adds them and plays the first. Files that arrive before the window exists wait in `PendingOpens`. `.onOpenURL` is not used anywhere: while it is attached, the system gives the delegate an empty list.
+- The menus are `RokuonCommands`. A `Commands` body is not drawn again when an `@Observable` model changes, so each item that must follow the model (Play or Pause, Start or Stop Recording, a disabled Convert To) is a small view of its own that reads `AppModel`.
 
 When two features seem to need each other's types, pass a `URL`, a value from `RokuonCore` or a closure instead. A type moves into `RokuonCore` only when a second feature needs it; it is a deliberate step, because the kernel stays tiny.
 
