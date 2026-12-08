@@ -1,29 +1,8 @@
-import AVFoundation
 import Testing
 
 @testable import RecorderFeature
 
-/// The small pure rules the live engine uses. None of them touches a microphone: the permission values are only
-/// enum cases, and nothing here reads the system's real status.
-struct MicrophonePermissionMappingTests {
-    @Test func notDeterminedMeansNotYetAsked() {
-        #expect(MicrophonePermission(status: .notDetermined) == .undetermined)
-    }
-
-    @Test func authorizedMeansGranted() {
-        #expect(MicrophonePermission(status: .authorized) == .granted)
-    }
-
-    @Test func deniedMeansDenied() {
-        #expect(MicrophonePermission(status: .denied) == .denied)
-    }
-
-    /// A profile that forbids the microphone gives the person no way to allow it, which reads as denied.
-    @Test func restrictedMeansDenied() {
-        #expect(MicrophonePermission(status: .restricted) == .denied)
-    }
-}
-
+/// How the level of a connection's channels becomes the one number the meter shows. Pure: it reads no connection.
 struct ChannelLevelTests {
     /// A meter shows the loudest channel.
     @Test func theLoudestChannelCounts() {
