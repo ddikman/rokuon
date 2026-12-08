@@ -48,6 +48,49 @@ struct FileNamingTests {
         #expect(unique == directory.url.appendingPathComponent("a 2.wav"))
     }
 
+    /// A link that points nowhere is in the way too: `fileExists` follows it and finds nothing, but a writer that claims
+    /// the name finds the link there, so the name is not free. The link is left as it was.
+    @Test func uniqueURLAvoidsALinkThatPointsNowhere() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let link = directory.url.appendingPathComponent("a.wav")
+        let target = directory.url.appendingPathComponent("nowhere.wav")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        let unique = FileNaming.uniqueURL(for: link)
+
+        #expect(unique == directory.url.appendingPathComponent("a 2.wav"))
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == target.path)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.url.path) == ["a.wav"])
+    }
+
+    /// The same for the next names in line: `a.wav` is a file and `a 2.wav` is a link that points nowhere.
+    @Test func uniqueURLSkipsALinkThatPointsNowhereOnTheWay() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        try Data().write(to: directory.url.appendingPathComponent("a.wav"))
+        try FileManager.default.createSymbolicLink(
+            at: directory.url.appendingPathComponent("a 2.wav"),
+            withDestinationURL: directory.url.appendingPathComponent("nowhere.wav"),
+        )
+
+        let unique = FileNaming.uniqueURL(for: directory.url.appendingPathComponent("a.wav"))
+
+        #expect(unique == directory.url.appendingPathComponent("a 3.wav"))
+    }
+
+    /// A link to something that is there is taken, as it always was.
+    @Test func uniqueURLAvoidsALinkToAFile() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let real = directory.url.appendingPathComponent("real.wav")
+        try Data().write(to: real)
+        let link = directory.url.appendingPathComponent("a.wav")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+
+        #expect(FileNaming.uniqueURL(for: link) == directory.url.appendingPathComponent("a 2.wav"))
+    }
+
     /// Choosing a name creates nothing and touches nothing.
     @Test func uniqueURLLeavesTheFolderAsItWas() throws {
         let directory = try TemporaryDirectory()
