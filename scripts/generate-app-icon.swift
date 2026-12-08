@@ -352,6 +352,9 @@ do {
     let directory = arguments.first.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? IconSet.defaultDirectory
     try IconSet.write(into: directory)
 } catch {
-    FileHandle.standardError.write(Data("error: \(error)\n".utf8))
+    // IconError words its own messages. Any other error is a system error, whose localizedDescription is a sentence
+    // where printing it as it is would dump the whole NSError.
+    let message = (error as? IconError)?.description ?? error.localizedDescription
+    FileHandle.standardError.write(Data("error: \(message)\n".utf8))
     exit(1)
 }

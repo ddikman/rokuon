@@ -32,7 +32,7 @@ CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = Developer ID Application
 ```
 
-`Local.xcconfig` is git-ignored. While it exists, every build uses it, including `make app`, so comment the three lines out (or switch to the development lines in the example) when you go back to everyday work. `scripts/release.sh` refuses to run unless the three lines are active. `make release-build` ignores the file and signs ad-hoc.
+`Local.xcconfig` is git-ignored. While it exists, every build uses it, including `make app`, so comment the three lines out (or switch to the development lines in the example) when you go back to everyday work. `scripts/release.sh` reads the last active assignment of each of the three settings, which is the one Xcode uses, and refuses to run unless they are `Manual`, `Developer ID Application` and a team id of ten capital letters and digits that is not the placeholder. `make release-build` ignores the file and signs ad-hoc.
 
 ### 3. Notary credentials
 
@@ -69,13 +69,13 @@ The version number goes to `xcodebuild` on the command line and is written to no
 
 ## What the script does
 
-1. Checks its arguments, that the tools exist, that the working tree is clean, and that `App/Config/Local.xcconfig` is set up for Developer ID. It also refuses to overwrite an existing `dist/Rokuon-<version>.zip`.
-2. Archives the Release configuration for the "Any Mac" destination, so for both Intel and Apple silicon, with `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` set on the command line, into `build/release/Rokuon.xcarchive`.
-3. Exports the archive, signed with the Developer ID certificate, to `build/release/export/Rokuon.app`, using an `ExportOptions.plist` it writes next to it.
-4. Zips the app with `ditto` and submits it with `xcrun notarytool submit --keychain-profile rokuon-notary --wait`. Anything other than `Accepted` stops the script, and when Apple rejected the app it prints the command that shows why.
+1. Checks its arguments, that the tools exist, that the working tree is clean, and that `App/Config/Local.xcconfig` is set up for Developer ID. It also stops when `dist/Rokuon-<version>.zip` already exists, as a file, a folder or a link, even a link that points nowhere.
+2. Archives the Release configuration for the "Any Mac" destination, so for both Intel and Apple silicon, with `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` set on the command line, into `build/release/Rokuon.xcarchive`. The build's derived data goes to `build/release/DerivedData`, so the shared `~/Library/Developer/Xcode/DerivedData` is left alone.
+3. Exports the archive, signed with the Developer ID certificate, to `build/release/export/Rokuon.app`, using an `ExportOptions.plist` that it writes to `build/release/ExportOptions.plist`.
+4. Zips the app with `ditto` and submits it with `xcrun notarytool submit --keychain-profile rokuon-notary --wait`. The script goes on only when the printed status is `Accepted` and `notarytool` exited with 0. Anything else stops it, and when Apple rejected the app it prints the command that shows why.
 5. Staples the ticket to the app with `xcrun stapler staple` and validates it.
 6. Checks the result with `spctl -a -vv` and `codesign --verify --deep --strict`.
-7. Zips the stapled app to `dist/Rokuon-<version>.zip` and prints its SHA-256.
+7. Zips the stapled app to `build/release/Rokuon-<version>.zip`, moves it to `dist/Rokuon-<version>.zip` only if that name is still free, and prints its SHA-256. A zip already in `dist/` is never replaced, even one that appeared while the script was running.
 
 `build/release/` is cleared at the start of every run. Both `build/` and `dist/` are git-ignored.
 
@@ -85,4 +85,6 @@ The version number goes to `xcodebuild` on the command line and is written to no
 - **No signing certificate "Developer ID Application" found.** The certificate is not in your login keychain, or it belongs to another team than `DEVELOPMENT_TEAM`. Check with `security find-identity -v -p codesigning`.
 - **Apple did not accept the app.** Run the `xcrun notarytool log <submission id> --keychain-profile rokuon-notary` command the script prints. A binary that is not signed with the hardened runtime and a secure timestamp is the usual cause.
 - **notarytool stopped before Apple gave a result.** Its own message, printed just above the script's, says why. The usual causes are a keychain profile that does not exist or was stored with the wrong password (repeat step 3 of the one-time setup, or set `NOTARY_PROFILE`) and no connection.
+- **notarytool printed `Accepted` but exited with an error.** The script does not trust the word alone, so it stops before stapling. Read the message above the script's, then run the script again.
+- **The zip already exists.** `dist/Rokuon-<version>.zip` is never replaced. Move the old file away or release another version. If the script says it could not put the zip there at the end, the finished zip is still at `build/release/Rokuon-<version>.zip`.
 - **The script stops at a check.** The message says what to do. Nothing was built yet.

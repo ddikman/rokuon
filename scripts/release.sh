@@ -12,8 +12,9 @@
 # steps are in docs/releasing.md. The signing, export, notarisation and stapling steps below have not been run yet.
 #
 # The version goes to xcodebuild on the command line, so no tracked file changes and the working tree stays clean. The
-# archive and the export go to build/release, and the finished zip to dist/; both folders are git-ignored. The script
-# never commits, tags or pushes.
+# build, the archive and the export all go to build/release (the build's derived data too, so the shared derived data in
+# ~/Library/Developer/Xcode is left alone), and the finished zip to dist/; both folders are git-ignored. A zip that is
+# already in dist/ is never replaced. The script never commits, tags or pushes.
 
 set -euo pipefail
 # So that the error trap below also fires for a command that fails inside one of the functions.
@@ -84,6 +85,7 @@ cd "$root"
 
 local_config=App/Config/Local.xcconfig
 release_dir=build/release
+derived_data=$release_dir/DerivedData
 archive=$release_dir/Rokuon.xcarchive
 export_dir=$release_dir/export
 export_options=$release_dir/ExportOptions.plist
@@ -91,6 +93,8 @@ app=$export_dir/Rokuon.app
 notarize_zip=$release_dir/Rokuon-notarize.zip
 notarize_log=$release_dir/notarytool-submit.log
 dist_dir=dist
+# The finished zip is made here and then moved to final_zip, so that nothing is ever written over a file in dist/.
+release_zip=$release_dir/Rokuon-$version.zip
 final_zip=$dist_dir/Rokuon-$version.zip
 
 # --- Checks, in this order: tools, clean tree, signing setup ----------------------------------------------------------
@@ -98,7 +102,7 @@ final_zip=$dist_dir/Rokuon-$version.zip
 check_tools() {
     step "Checking that the tools are installed"
     local tool
-    for tool in git xcrun ditto codesign spctl shasum; do
+    for tool in git xcrun ditto codesign spctl shasum link; do
         command -v "$tool" >/dev/null 2>&1 || fail "$tool was not found, so run this on a Mac with the Xcode command line tools installed."
     done
     # xcodebuild and the notary tools live inside Xcode itself, so ask xcrun for them.
@@ -116,21 +120,35 @@ check_clean_tree() {
     fi
 }
 
+# The value of the last active assignment of the build setting $1 in $local_config. That is the one Xcode uses: a later
+# line beats an earlier one, a line that starts with // is a comment, and so is everything after a // on a line. The
+# result is empty when the setting is never assigned, or when its last assignment is empty. A conditional assignment
+# such as KEY[sdk=macosx*] is a different setting and is not read.
+last_assignment() {
+    sed -n -e 's://.*$::' -e "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$local_config" |
+        sed 's/[[:space:]]*$//' |
+        tail -n 1
+}
+
 check_signing_setup() {
     step "Checking $local_config"
     [[ -f $local_config ]] || fail "$local_config is missing, so copy $local_config.example to it and fill in your team (see docs/releasing.md)."
 
-    # Lines that start with // are comments, so only an assignment at the start of a line counts.
-    if ! grep -Eq '^[[:space:]]*CODE_SIGN_STYLE[[:space:]]*=[[:space:]]*Manual([[:space:]]|$)' "$local_config"; then
-        fail "$local_config must set CODE_SIGN_STYLE = Manual, which Developer ID signing needs."
+    local style identity team
+    style=$(last_assignment CODE_SIGN_STYLE)
+    identity=$(last_assignment CODE_SIGN_IDENTITY)
+    team=$(last_assignment DEVELOPMENT_TEAM)
+
+    if [[ $style != Manual ]]; then
+        fail "$local_config must set CODE_SIGN_STYLE = Manual, which Developer ID signing needs (the last assignment counts)."
     fi
-    if ! grep -Eq '^[[:space:]]*CODE_SIGN_IDENTITY[[:space:]]*=[[:space:]]*Developer ID Application' "$local_config"; then
-        fail "$local_config must set CODE_SIGN_IDENTITY = Developer ID Application, not a development identity."
+    if [[ $identity != "Developer ID Application" && $identity != "Developer ID Application:"* ]]; then
+        fail "$local_config must set CODE_SIGN_IDENTITY = Developer ID Application, not a development identity (the last assignment counts)."
     fi
-    local team
-    team=$(sed -n 's/^[[:space:]]*DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*\([A-Za-z0-9]*\).*$/\1/p' "$local_config" | tail -n 1)
-    if [[ -z $team ]]; then
-        fail "$local_config must set DEVELOPMENT_TEAM to your Apple Developer team id."
+    # An Apple Developer team id is ten capital letters and digits.
+    local team_pattern='^[A-Z0-9]{10}$'
+    if [[ ! $team =~ $team_pattern ]]; then
+        fail "$local_config must set DEVELOPMENT_TEAM to your Apple Developer team id, ten capital letters and digits (the last assignment counts)."
     fi
     if [[ $team == ABCDE12345 ]]; then
         fail "DEVELOPMENT_TEAM in $local_config is still the placeholder from the example, so set it to your own team id."
@@ -139,7 +157,11 @@ check_signing_setup() {
 
 check_output_free() {
     step "Checking that $final_zip does not exist yet"
-    [[ ! -e $final_zip ]] || fail "$final_zip already exists, so move it away or release another version."
+    # -L as well as -e: -e is false for a link that points nowhere, and a zip written through such a link would create
+    # the file the link points to.
+    if [[ -e $final_zip || -L $final_zip ]]; then
+        fail "$final_zip already exists, so move it away or release another version."
+    fi
 }
 
 # --- The release ------------------------------------------------------------------------------------------------------
@@ -157,6 +179,7 @@ archive_app() {
         -scheme Rokuon \
         -configuration Release \
         -destination 'generic/platform=macOS' \
+        -derivedDataPath "$derived_data" \
         -archivePath "$archive" \
         MARKETING_VERSION="$version" \
         CURRENT_PROJECT_VERSION="$build_number"
@@ -191,12 +214,16 @@ notarise_app() {
     ditto -c -k --keepParent "$app" "$notarize_zip"
 
     step "Submitting to Apple's notary service with the keychain profile $notary_profile (this can take several minutes)"
-    # Whether notarytool exits with a failure status for a rejected app depends on the Xcode version, so the output it
-    # prints decides the outcome and the exit status only goes into the message.
+    # Whether notarytool exits with a failure status for a rejected app depends on the Xcode version, so the status it
+    # prints says what Apple decided. The release only goes on when Apple accepted the app and notarytool itself also
+    # exited with 0.
     local submit_status=0
     xcrun notarytool submit "$notarize_zip" --keychain-profile "$notary_profile" --wait | tee "$notarize_log" || submit_status=$?
     if grep -q 'status: Accepted' "$notarize_log"; then
-        return
+        if [[ $submit_status -eq 0 ]]; then
+            return
+        fi
+        fail "notarytool printed \"status: Accepted\" but stopped with exit status $submit_status, so the result is not trusted: read its message above, then run the script again."
     fi
     if grep -q '^[[:space:]]*status:' "$notarize_log"; then
         local submission_id
@@ -221,8 +248,15 @@ verify_app() {
 }
 
 package_app() {
-    step "Zipping the app into $final_zip"
-    ditto -c -k --keepParent "$app" "$final_zip"
+    step "Zipping the app into $release_zip"
+    ditto -c -k --keepParent "$app" "$release_zip"
+
+    step "Moving the zip to $final_zip without replacing anything"
+    # The check at the start was minutes ago, and ditto would replace a file that has appeared since. So the zip is made
+    # in build/release, which this script owns, and link puts it in dist/ only if the name is still free: it fails for
+    # a file, a folder and a link that points nowhere alike.
+    link "$release_zip" "$final_zip" || fail "could not put the zip at $final_zip, and nothing was replaced, so read the reason above. The finished zip is still at $release_zip."
+    rm "$release_zip"
 
     step "SHA-256 of $final_zip"
     shasum -a 256 "$final_zip"
