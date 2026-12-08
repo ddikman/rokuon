@@ -70,8 +70,8 @@ homepage (near-black, lime accent, rounded white pixel blocks, Poppins).
 - Empty state: title "Nothing here yet", body "Drop audio files here, or press Record."
 - Persistence: `~/Library/Application Support/Rokuon/library.json`, written atomically
   shortly after each change and on quit. If the file is corrupt, the app starts with an empty
-  list and renames the bad file to `library.corrupt.json` (never crash, never silently
-  discard).
+  list and renames the bad file to `library.corrupt.json`, or to `library.corrupt 2.json` and
+  so on when that name is taken (never crash, never silently discard).
 
 ### 3.2 Playing
 
@@ -287,9 +287,10 @@ Rules:
 - **Seams**: hardware and I/O sit behind a protocol per feature (`PlaybackEngine`,
   `RecordingEngine`, `ConversionEngine`, `LibraryPersistence`) with a live implementation and
   a public fake. Dependencies are passed through initialisers. An initialiser takes its
-  engine explicitly, and a `live()` factory on the model supplies the real one **[call]**, so
-  a test or a preview cannot get a real player or microphone by leaving an argument out. No
-  singletons, no global mutable state.
+  engine explicitly, and the real one is supplied by a `live()` factory **[call]** (the
+  model's own, or `AppModel.live()` for the list's persistence), so a test or a preview
+  cannot get a real player or microphone by leaving an argument out. No singletons, no
+  global mutable state.
 - **Concurrency**: Swift 6 language mode. UI modules default to main-actor isolation; pure
   data types and background work are explicitly `nonisolated` and `Sendable`. Long work
   (conversion, probing files) never blocks the main actor and honours cancellation.
@@ -330,7 +331,7 @@ is mono or stereo, and M4A falls back to the highest bit rate the encoder accept
 sample rates (3.3); a conversion uses a sample rate and bit rate the format can hold, refuses
 more than two channels for M4A, Apple Lossless and FLAC, and reads every output back (3.4);
 a model's initialiser has no live default, and a `live()` factory supplies the real engine
-(5.3).
+(5.3); a second damaged list is kept beside the first, as `library.corrupt 2.json` (3.1).
 
 ## 8. Later
 

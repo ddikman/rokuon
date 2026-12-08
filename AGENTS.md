@@ -84,7 +84,7 @@ Each feature folder holds, side by side:
 ## UI
 
 - The UI is always dark. Colours, spacing, radii and fonts come from `DesignSystem` tokens; feature code holds no literal colours or font names. Style every control from tokens so no system blue, gradient or shadow shows.
-- Every interactive control has an accessibility label and works from the keyboard. Animations are skipped when Reduce Motion is on. No test checks these, so read the views you touched for both.
+- Every interactive control has an accessibility label and works from the keyboard. Animations are skipped when Reduce Motion is on. No test checks the labels or Reduce Motion, so read the views you touched for both.
 - Render and look: after any UI change run `make previews`, open the PNGs for your scenes with the Read tool, and fix what looks wrong before you report. A UI task is not done until you have looked at it. An offscreen window is never key, so active-selection styling renders inactive.
 
 ## Code
