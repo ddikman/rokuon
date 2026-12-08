@@ -44,6 +44,9 @@ let package = Package(
         // Tokens, fonts and reusable controls. Depends on nothing.
         .target(
             name: "DesignSystem",
+            // `.copy` keeps the folder, so the fonts are looked up with `subdirectory: "Fonts"`. `.process` would flatten
+            // it and fail with "multiple resources named 'OFL.txt'" as soon as a second font family ships its licence.
+            resources: [.copy("Resources/Fonts")],
             swiftSettings: uiSwiftSettings,
         ),
 
