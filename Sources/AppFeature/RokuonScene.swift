@@ -15,8 +15,9 @@ public struct RokuonScene: Scene {
         Window("Rokuon", id: "main") {
             Text("Rokuon")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // With `.hiddenTitleBar` SwiftUI still adds the 32 pt title-bar inset to the window's minimum height,
-                // so a 480 pt minimum window height is `minHeight: 480 - 32`.
+                // With `.hiddenTitleBar` SwiftUI still adds the title-bar inset to the window's minimum height, so a
+                // 480 pt minimum is `minHeight: 480 - 32`. Measured: 32 pt in the Xcode-built app (it links the macOS 26
+                // SDK). A host linked against an older SDK, such as a bare `swift build` binary, gets 28 pt.
                 .frame(minWidth: 360, minHeight: 480 - 32)
                 .containerBackground(Self.background, for: .window)
                 .preferredColorScheme(.dark)
