@@ -13,7 +13,7 @@ DESTINATION := platform=macOS,arch=$(shell uname -m)
 
 help: ## Show this list
 	@echo "Usage: make <target>"
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-9s %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
 
 build: ## Build every package target (swift build); prints no warnings
 	swift build
