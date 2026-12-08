@@ -15,5 +15,5 @@ The app is not sandboxed (`ENABLE_APP_SANDBOX = NO`). It requests the hardened r
 
 - The app can write wherever the user can, so "user files are sacred" is enforced by code and tests rather than by the operating system.
 - It cannot go to the Mac App Store without rework.
-- Xcode drops the hardened runtime for ad-hoc signed builds ("Disabling hardened runtime with ad-hoc codesigning"), so only Developer ID builds are hardened. A problem that exists only under the hardened runtime, such as a missing entitlement, does not show up in local builds.
+- Xcode drops the hardened runtime for ad-hoc signed Debug builds ("Disabling hardened runtime with ad-hoc codesigning"), so `make app` does not show a problem that exists only under it, such as a missing entitlement. An ad-hoc Release build (`make release-build`, flags `adhoc,runtime`) and Developer ID builds keep it.
 - Forcing the runtime onto an ad-hoc Debug build with `--options=runtime` breaks launch (library validation rejects the separately signed debug dylib) unless `ENABLE_DEBUG_DYLIB = NO`.

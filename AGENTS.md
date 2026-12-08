@@ -9,6 +9,7 @@ Read when the trigger applies:
 - `docs/superpowers/specs/2026-12-08-rokuon-v1-design.md`: any question of behaviour, wording or looks. It wins over the plan and over this file; report a conflict instead of choosing silently.
 - `docs/architecture.md`: adding a module or feature slice, wiring features together, changing a pattern.
 - `docs/adr/`: touching a settled decision (dependencies, sandboxing, module layout, the Xcode project). Record a new decision there.
+- `docs/releasing.md`: cutting a release, or touching `scripts/release.sh`, signing or notarisation.
 
 ## Commands
 
@@ -20,6 +21,8 @@ make previews   render UI scenes to .build/previews/*.png (one scene: swift run 
 make app        build the Debug app into build/DerivedData/Build/Products/Debug/Rokuon.app; needs no XcodeGen
 make run        make app, then open it
 make project    regenerate App/Rokuon.xcodeproj and App/Info.plist from App/project.yml (brew install xcodegen); commit both
+make icon       regenerate the app icon set from scripts/generate-app-icon.swift (the output is committed)
+make release-build   build the Release app, ad-hoc signed, into build/DerivedData; needs no developer account
 make clean      remove .build and build
 ```
 
@@ -53,6 +56,7 @@ Features meet only in `AppFeature`, by passing `URL`s and closures; they never i
 | A test fixture or helper | `RokuonTestSupport` |
 | A UI scene to review | `Sources/PreviewRenderer/Scenes+<Feature>.swift` |
 | An Info.plist key or build setting | `App/project.yml`, then `make project` (entitlements: `App/Rokuon.entitlements`) |
+| A build, asset or release script | `scripts/` (`make lint` checks the Swift there too) |
 
 ## Feature slice
 
