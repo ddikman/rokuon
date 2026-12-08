@@ -32,7 +32,7 @@ make clean      remove .build and build
 
 | Module | Owns | Depends on |
 |---|---|---|
-| `RokuonCore` | UI-free kernel: time formatting, file naming, audio file info, supported types, directories, `Ticker`, `Logger.rokuon` | nothing |
+| `RokuonCore` | UI-free kernel: time formatting, file naming, audio file info, supported types, AAC encoder limits (`AACEncoding`), directories, `Ticker`, `Logger.rokuon` | nothing |
 | `DesignSystem` | tokens, fonts, reusable controls; knows nothing about audio | nothing |
 | `LibraryFeature` | the list: tracks, persistence, list UI | `RokuonCore`, `DesignSystem` |
 | `PlayerFeature` | playback engine, now-playing header, transport | `RokuonCore`, `DesignSystem` |

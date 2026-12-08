@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import RokuonCore
 
 /// What the output file needs: the settings that `AVAudioFile` writes it with, and the sample type the audio is handed
 /// to it in. FLAC takes its bit depth from that type, not from the settings: 16 bits from 16-bit integers, 24 bits
@@ -22,7 +23,7 @@ nonisolated struct OutputRecipe {
     /// another rate than the file it is read from. The plan keeps the source's rate and knows nothing of this floor.
     var sampleRate: Double {
         switch format {
-        case .m4aAAC: AACEncoder.sampleRate(atLeast: plan.sampleRate)
+        case .m4aAAC: AACEncoding.sampleRate(atLeast: plan.sampleRate)
         case .wav, .aiff, .appleLossless, .flac: plan.sampleRate
         }
     }
@@ -35,7 +36,7 @@ nonisolated struct OutputRecipe {
     func settings(
         forSourceFormat sourceFormat: AVAudioFormat,
         sourceName: String,
-        acceptedBitRates: (_ sampleRate: Double, _ channels: Int) -> [Int]? = AACEncoder.acceptedBitRates,
+        acceptedBitRates: (_ sampleRate: Double, _ channels: Int) -> [Int]? = AACEncoding.acceptedBitRates,
     ) throws -> [String: Any] {
         var settings = formatSettings(acceptedBitRates: acceptedBitRates)
         if plan.channelCount > 2 {
@@ -60,10 +61,12 @@ nonisolated struct OutputRecipe {
         case .m4aAAC:
             settings[AVFormatIDKey] = kAudioFormatMPEG4AAC
             if let wanted = plan.bitRate {
-                settings[AVEncoderBitRateKey] = AACEncoder.bitRate(
-                    closestTo: wanted,
-                    accepted: acceptedBitRates(sampleRate, plan.channelCount),
-                )
+                // The plan's 128 and 256 kbps are above what the encoder takes at the low sample rates.
+                let accepted = acceptedBitRates(sampleRate, plan.channelCount)
+                let fitting = AACEncoding.bitRate(atMost: wanted, accepted: accepted)
+                // The converter's last resort: the lowest the encoder takes when it takes none at or below `wanted`,
+                // and `wanted` itself when it could not be asked, for the writer to take or refuse.
+                settings[AVEncoderBitRateKey] = fitting ?? accepted?.min() ?? wanted
             }
         case .appleLossless:
             settings[AVFormatIDKey] = kAudioFormatAppleLossless
@@ -82,50 +85,5 @@ nonisolated struct OutputRecipe {
             AVLinearPCMIsBigEndianKey: bigEndian,
             AVLinearPCMIsNonInterleaved: false,
         ]
-    }
-}
-
-/// What the AAC encoder takes. It writes only the sample rates of the MPEG-4 standard, and each rate and channel count
-/// has a list of bit rates of its own, which the encoder reports. Asking for a rate that is not on its list fails, and
-/// the plan's 128 and 256 kbps are above the list for the low sample rates.
-private nonisolated enum AACEncoder {
-    private static let sampleRates: [Double] = [
-        8_000, 11_025, 12_000, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000,
-    ]
-
-    /// The lowest rate the encoder has that is not below `rate`; the highest one for anything above them all.
-    static func sampleRate(atLeast rate: Double) -> Double {
-        sampleRates.first { $0 >= rate } ?? sampleRates.last ?? rate
-    }
-
-    /// `wanted` when the encoder takes it, otherwise the highest rate it takes that is not above it, otherwise its
-    /// lowest. Where the encoder cannot say, `wanted` is left to the writer to accept or refuse.
-    static func bitRate(closestTo wanted: Int, accepted: [Int]?) -> Int {
-        guard let accepted, !accepted.isEmpty else {
-            return wanted
-        }
-        if accepted.contains(wanted) { return wanted }
-        return accepted.filter { $0 <= wanted }.max() ?? accepted.min() ?? wanted
-    }
-
-    static func acceptedBitRates(sampleRate: Double, channels channelCount: Int) -> [Int]? {
-        guard
-            let channels = AVAudioChannelCount(exactly: channelCount),
-            let input = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32,
-                sampleRate: sampleRate,
-                channels: channels,
-                interleaved: false,
-            ),
-            let output = AVAudioFormat(settings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: sampleRate,
-                AVNumberOfChannelsKey: channelCount,
-            ]),
-            let converter = AVAudioConverter(from: input, to: output)
-        else {
-            return nil
-        }
-        return converter.applicableEncodeBitRates?.map(\.intValue)
     }
 }

@@ -8,7 +8,7 @@ This file explains how the code is organised and how to extend it. What the app 
 
 | Module | Responsibility | Depends on |
 |---|---|---|
-| `RokuonCore` | Shared kernel, UI-free: time formatting, file naming, audio file info, supported types, app directories, `Ticker`, `Logger.rokuon`. Tiny by rule. | nothing |
+| `RokuonCore` | Shared kernel, UI-free: time formatting, file naming, audio file info, supported types, what the AAC encoder takes (`AACEncoding`, shared by the recorder and the converter), app directories, `Ticker`, `Logger.rokuon`. Tiny by rule. | nothing |
 | `DesignSystem` | Tokens, fonts and reusable controls. Knows nothing about audio. | nothing |
 | `LibraryFeature` | The list: tracks, persistence, list UI. | `RokuonCore`, `DesignSystem` |
 | `PlayerFeature` | Playback engine, now-playing header, transport. | `RokuonCore`, `DesignSystem` |
