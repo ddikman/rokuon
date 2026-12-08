@@ -1,50 +1,48 @@
 # Rokuon 録音
 
-Rokuon (録音, Japanese for "recording") is a small, free, open-source app for macOS. It does three things: it plays audio files from one list, it records from a microphone with one button, and it converts files to other formats. It is written in Swift and SwiftUI, with no third-party packages. The window is always dark, round and minimal: near-black with a lime accent.
+Rokuon (録音, Japanese for "recording") is a small, free, open-source app for macOS 15 or later. It does three things: it plays audio files from one list, it records from a microphone with one button, and it converts files to other formats. It is written in Swift and SwiftUI, with no third-party packages. The window is always dark, round and minimal: near-black with a lime accent.
 
 <p align="center">
-  <img src="docs/images/app-playing.png" width="400" alt="The Rokuon window while a file plays. At the top are the file name, a line with its format, sample rate and channels, a scrub bar with the elapsed and remaining time, and the previous, play, next and record buttons. Below is the playlist, with the playing row marked, and a footer with the track count and the microphone menu.">
-  <img src="docs/images/app-recording.png" width="400" alt="The Rokuon window while recording. A RECORDING label with the elapsed time, a row of blocks that shows the input level, the name of the new file and a Stop button take the place of the playback controls. The playlist and the footer stay below.">
+  <img src="docs/images/app-playing.png" width="400" alt="The Rokuon window with a track loaded: its name and format, a scrub bar, the transport and record buttons, the playlist and the footer.">
+  <img src="docs/images/app-recording.png" width="400" alt="The Rokuon window while recording: the elapsed time, a level meter, the new file's name and a Stop button above the playlist.">
 </p>
 
 ## What it does
 
 **Play**
 
-- Keep one list. Add files or whole folders by dragging them onto the window, with File > Open (⌘O) or the **+** button, or from Finder with Open With or by dropping them on the Dock icon. Opening files from Finder or the Dock also starts playing the first one. The list is still there the next time you open the app.
-- Play and pause with Space. Go to the next or previous track with ⌘→ and ⌘←. A scrub bar shows the elapsed and the remaining time. When a track ends, the next one starts.
-- Drag rows to reorder them, or drag them out to Finder and other apps as files. Press Delete to remove the selected rows from the list. The files themselves are not touched.
+- Add files or folders by dragging them onto the window, with the **+** button, with File > Open (⌘O), or from Finder with Open With or a drop on the Dock icon. The list is kept between launches.
+- Play and pause with Space, and change track with ⌘→ and ⌘←. When a track ends, the next one starts.
+- Drag rows to reorder them, or drag them to Finder and other apps as files. Delete removes the selected rows from the list.
 
 **Record**
 
-- Start and stop with one button or ⌘R. Playback pauses while you record. The first time, macOS asks for microphone access.
-- Choose the microphone and the format, WAV or M4A, in the menu in the footer. Rokuon remembers both. The starting microphone is System Default, which follows whatever input macOS has selected.
-- A level meter and the elapsed time show while you record. The file goes to `~/Music/Rokuon/`, is named like `Recording 2026-12-08 at 14.32.10.wav` and is added to the end of the list.
-- If you quit the app, close the window or lose the microphone, the recording stops and what was captured is kept.
+- Start and stop with the record button or ⌘R. Playback pauses while you record, and the first time macOS asks for microphone access.
+- Choose the microphone and the format, WAV or M4A, in the menu in the footer. Rokuon remembers both.
+- The recording is saved in `~/Music/Rokuon/` under a name like `Recording 2026-12-08 at 14.32.10.wav` and added to the end of the list. If you quit, close the window or lose the microphone, what was captured is kept.
 
 **Convert**
 
-- Select one or more rows, then choose Convert To in the context menu or the File menu: WAV, AIFF, M4A (AAC), Apple Lossless or FLAC.
-- The result is saved next to the original, with the same name and the new extension. A name that is taken gets ` 2`, ` 3` and so on added. If the original's folder is read-only, the result goes to `~/Music/Rokuon/Converted/`.
-- Conversion runs in the background, one file at a time, with a progress bar and a Cancel button. Converted files are not added to the list.
-- The sample rate and the number of channels are kept where the format allows it. A file with more than two channels converts only to WAV and AIFF.
+- Select one or more rows and choose Convert To in the context menu or the File menu: WAV, AIFF, M4A (AAC), Apple Lossless or FLAC.
+- The result is saved next to the original, under the same name with the new extension. If that folder is read-only, it goes to `~/Music/Rokuon/Converted/`. Converted files are not added to the list.
+- Conversion runs in the background, one file at a time, with a progress bar and a Cancel button. The sample rate and the channels are kept where the format allows it, and a file with more than two channels converts only to WAV and AIFF.
 
 ## Formats
 
 | | Formats |
 |---|---|
-| Opens | Any audio file macOS can decode, for example MP3, M4A (AAC or Apple Lossless), WAV, AIFF and FLAC. Ogg Vorbis and Opus play on macOS 26. |
+| Opens | Files that macOS lists as audio and can decode, for example MP3, M4A (AAC or Apple Lossless), WAV, AIFF and FLAC, and also Ogg Vorbis and Opus |
 | Saves a recording as | WAV (the default) or M4A |
 | Saves a conversion as | WAV, AIFF, M4A (AAC), Apple Lossless or FLAC |
 
-- Rokuon accepts a file when macOS lists its type as audio, or when its extension is `.ogg`, `.oga`, `.opus` or `.flac`. It then opens the file to check that macOS can read it. A file that fails the check is not added, and a message says how many were skipped.
-- Ogg Vorbis and Opus were verified on macOS 26 only. The app targets macOS 15.
+- The exact rule: Rokuon takes a file when macOS lists its type as audio, or when its extension is `.ogg`, `.oga`, `.opus` or `.flac`, and then opens it to check that macOS can read it. A file that fails the check is not added, and a message says how many were skipped.
+- Ogg Vorbis and Opus were tried on macOS 26 only.
 - There is no MP3, Ogg or Opus export. Rokuon saves only formats that macOS can encode itself, and it does not bundle ffmpeg.
 - A WAV recording cannot be larger than 4 GB, which is about 12 hours of 48 kHz mono audio.
 
-## Your files are safe
+## Rokuon never overwrites or deletes your files
 
-Rokuon never overwrites or deletes a file that you own. A recording or a conversion that would land on a name that is taken gets ` 2`, ` 3` and so on added instead. Removing a row only takes it off the list. The only files Rokuon removes are ones it made itself, such as the half-written output of a conversion you cancel.
+A recording or a conversion that would land on a name that is taken gets ` 2`, ` 3` and so on added instead. Removing a row only takes it off the list. The only files Rokuon removes are ones it made itself, such as the half-written output of a conversion you cancel.
 
 ## Status
 
@@ -56,13 +54,7 @@ Signing and notarisation have not been exercised yet: the release script and its
 
 Rokuon was built and tested with Xcode 27.2, Swift 6.4 and macOS 26. The app targets macOS 15, and `Package.swift` asks for Swift 6.2 or later, but nothing older than the versions above has been tried.
 
-Clone the repository, then run this in its folder:
-
-```sh
-make run      # builds the Debug app and opens it
-```
-
-All the commands (`make` on its own runs `make help`):
+Clone the repository and run `make run` in its folder: it builds the Debug app and opens it. All the commands (`make` on its own runs `make help`):
 
 ```
 make help            list the commands
