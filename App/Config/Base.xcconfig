@@ -6,6 +6,8 @@ DEVELOPMENT_TEAM =
 
 // Optional, git-ignored per-developer overrides (copy Local.xcconfig.example), e.g.:
 //   DEVELOPMENT_TEAM = ABCDE12345
+//   CODE_SIGN_STYLE = Manual
 //   CODE_SIGN_IDENTITY = Developer ID Application
+// Style and identity must match: `Developer ID Application` needs Manual, `Apple Development` pairs with Automatic.
 // The `?` makes the include optional, so a missing file is not an error.
 #include? "Local.xcconfig"
