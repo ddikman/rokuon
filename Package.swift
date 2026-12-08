@@ -38,6 +38,8 @@ let package = Package(
         .target(
             name: "RokuonTestSupport",
             dependencies: ["RokuonCore"],
+            // `.copy` keeps the committed fixtures byte for byte and in their folder: look them up in "Resources".
+            resources: [.copy("Resources")],
             swiftSettings: commonSwiftSettings,
         ),
 
