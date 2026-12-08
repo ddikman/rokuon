@@ -3,13 +3,13 @@
 .DEFAULT_GOAL := help
 
 # Everything `swift format` covers. Derived data (build/) holds generated Swift, so it stays out of this list.
-FORMAT_PATHS := Package.swift Sources Tests App/Sources
+FORMAT_PATHS := Package.swift Sources Tests App/Sources scripts
 DERIVED_DATA := build/DerivedData
 APP_PATH := $(DERIVED_DATA)/Build/Products/Debug/Rokuon.app
 # Naming the architecture avoids xcodebuild's "multiple matching destinations" warning (arm64 and x86_64 both match).
 DESTINATION := platform=macOS,arch=$(shell uname -m)
 
-.PHONY: help build test lint format project app run previews clean
+.PHONY: help build test lint format project app run previews icon clean
 
 help: ## Show this list
 	@echo "Usage: make <target>"
@@ -41,6 +41,9 @@ run: app ## Build the app and open it
 
 previews: ## Render the UI preview scenes to .build/previews/*.png
 	swift run PreviewRenderer .build/previews
+
+icon: ## Regenerate the app icon set (scripts/generate-app-icon.swift)
+	swift scripts/generate-app-icon.swift
 
 clean: ## Remove .build and build (SwiftPM and xcodebuild output)
 	rm -rf .build build
