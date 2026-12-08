@@ -160,8 +160,9 @@ public final class LibraryStore {
         statusMessage = nil
     }
 
-    /// Checks the files again, for when the app comes back to the front: a file that was deleted or moved away is
-    /// dimmed, and one that has come back is not. One look at the disk per row, so it is cheap for a list of this size.
+    /// Checks the files again: a file that was deleted or moved away is dimmed, and one that has come back is not. One
+    /// look at the disk per row, so it is cheap for a list of this size. `AppModel` calls it when a file has failed to
+    /// play, so that a row whose file is gone is dimmed.
     public func refreshAvailability() {
         for index in tracks.indices {
             let isMissing = !LibraryFiles.isFile(at: tracks[index].url)

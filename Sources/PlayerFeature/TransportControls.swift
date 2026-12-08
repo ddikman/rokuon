@@ -5,7 +5,8 @@ import SwiftUI
 /// place the row beside the record button.
 ///
 /// The view only reports clicks. What each one does, such as going back only when the track is near its start, is
-/// decided by whoever places it. Keyboard shortcuts belong to the app's menus.
+/// decided by whoever places it. It binds no key: the keys are the app's business, in its menus and on its list, and
+/// not this view's.
 public struct TransportControls: View {
     private let model: PlayerModel
     private let canGoPrevious: Bool

@@ -69,7 +69,8 @@ targets:
         PRODUCT_NAME: Rokuon
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
-        # The same two settings the package applies to its UI targets (Package.swift: uiSwiftSettings).
+        # The equivalent of what the package applies to its UI targets (Package.swift: uiSwiftSettings).
+        # SWIFT_APPROACHABLE_CONCURRENCY switches on a group of upcoming features, more than the package's two.
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         # Not sandboxed (docs/adr/0003). Xcode drops the hardened runtime for ad-hoc signed Debug builds;

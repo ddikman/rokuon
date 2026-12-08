@@ -3,7 +3,7 @@ import SwiftUI
 /// The type scale of spec section 4.1. Poppins for all UI text; the system monospaced font with tabular digits for
 /// times, so a running clock does not jitter.
 public nonisolated enum RokuonTextStyle: CaseIterable, Sendable {
-    /// 22 pt SemiBold. The one big line of a screen, such as the playing file's name.
+    /// 22 pt SemiBold. The largest style, for a headline. Spec 4.1 defines it; only the gallery uses it so far.
     case display
     /// 16 pt SemiBold. Titles of panels and empty states.
     case title

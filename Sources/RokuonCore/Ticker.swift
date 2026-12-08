@@ -6,6 +6,9 @@ import Foundation
 public protocol Ticker: AnyObject {
     /// Runs `tick` every `interval` seconds until `stop()`. Starting a ticker that is running replaces its closure and
     /// interval.
+    ///
+    /// The ticker keeps `tick` until `stop()` or the next `start`, so a model that starts one captures itself weakly
+    /// in it: otherwise the two hold each other for as long as the ticker runs.
     func start(every interval: TimeInterval, _ tick: @escaping @MainActor () -> Void)
     func stop()
 }

@@ -132,7 +132,6 @@ struct CircleIconButtonFace<Icon: View>: View {
             .contentShape(Circle())
             .animation(reduceMotion ? nil : .easeOut(duration: Theme.Motion.quick), value: state)
     }
-
 }
 
 /// What each kind of round button looks like in a state, taken from `ControlState` like the pill buttons.
