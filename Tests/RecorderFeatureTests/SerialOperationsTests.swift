@@ -39,7 +39,7 @@ struct SerialOperationsTests {
         let third = Task {
             await operations.run { log.add("third") }
         }
-        while operations.waitingCount < 2 { await Task.yield() }
+        await operations.waitUntilQueued(2)
 
         #expect(log.entries == ["first begins"])
         holdFirst.release()
@@ -76,6 +76,52 @@ struct SerialOperationsTests {
         let log = Log()
         await operations.run { log.add("again") }
         #expect(log.entries == ["again"])
+    }
+
+    // MARK: Knowing where in line
+
+    /// Tests that need two calls to be queued in a given order wait for the line to be that long, and do not poll.
+    @Test(.timeLimit(.minutes(1)))
+    func waitingUntilQueuedReturnsOnceTheLineIsLongEnough() async {
+        let operations = SerialOperations()
+        let holdFirst = Checkpoint()
+        holdFirst.isGated = true
+        let first = Task { await operations.run { await holdFirst.pass() } }
+        await holdFirst.waitUntilReached()
+        let watcher = Task { () -> Int in
+            await operations.waitUntilQueued(2)
+            return operations.waitingCount
+        }
+
+        let second = Task { await operations.run {} }
+        let third = Task { await operations.run {} }
+
+        // It returned because two were queued, and not before.
+        #expect(await watcher.value == 2)
+        holdFirst.release()
+        await first.value
+        await second.value
+        await third.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func waitingUntilQueuedReturnsAtOnceWhenTheLineIsLongEnoughAlready() async {
+        let operations = SerialOperations()
+        // Nothing is queued behind nothing, so asking for none is always met.
+        await operations.waitUntilQueued(0)
+
+        let holdFirst = Checkpoint()
+        holdFirst.isGated = true
+        let first = Task { await operations.run { await holdFirst.pass() } }
+        await holdFirst.waitUntilReached()
+        let second = Task { await operations.run {} }
+        await operations.waitUntilQueued(1)
+
+        await operations.waitUntilQueued(1)
+        await operations.waitUntilQueued(0)
+        holdFirst.release()
+        await first.value
+        await second.value
     }
 }
 
