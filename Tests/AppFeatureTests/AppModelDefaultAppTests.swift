@@ -121,6 +121,28 @@ struct AppModelDefaultAppTests {
         #expect(harness.model.defaultAppOffers.current == nil)
     }
 
+    /// From macOS 26.4, changing the default app can wait on macOS's own confirmation for as long as the person leaves
+    /// it, which may be for ever. Quitting could never finish that request, so it must not wait for it: a quit that did
+    /// would hang whenever a confirmation went unanswered.
+    @Test func quittingNeverWaitsForAnUnansweredConfirmation() async throws {
+        let harness = try AppHarness()
+        defer { harness.tearDown() }
+        let files = try harness.makeFiles(["a"])
+        let delegate = AppDelegate()
+        delegate.attach(harness.model)
+        delegate.application(NSApplication.shared, open: files)
+        await harness.model.waitForPendingWork()
+        let offer = try #require(harness.model.defaultAppOffers.current)
+        harness.defaultApps.heldTypes = [offer.id]
+        harness.model.defaultAppOffers.switchDefault()
+        await harness.defaultApps.waitForRequests(1)
+
+        await harness.model.prepareForTermination()
+
+        #expect(harness.defaultApps.defaultTypes.isEmpty, "the confirmation is still waiting for the person")
+        harness.defaultApps.answerHeld()
+    }
+
     // MARK: The window in review
 
     @Test func theOfferPreviewShowsTheOfferForThePlayingFormat() {
