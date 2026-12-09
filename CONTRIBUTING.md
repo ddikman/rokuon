@@ -31,6 +31,12 @@ open --env ROKUON_DATA_DIR=/tmp/rokuon-data build/DerivedData/Build/Products/Deb
 
 The list is then `/tmp/rokuon-data/library.json`, recordings go to `/tmp/rokuon-data/Recordings`, and a conversion that cannot save beside its source goes to `/tmp/rokuon-data/Converted`. The folders are made when the app first writes to them. Without the variable the app uses `~/Library/Application Support/Rokuon` and `~/Music/Rokuon`. The window's size and the recording options are kept in the app's normal preferences either way.
 
+The offer to make Rokuon the default app for a format ignores the scratch folder: with `ROKUON_DATA_DIR` set it still uses your real preferences and your real default app settings. Its answers are kept in the normal preferences, so they also stop the offer in an installed copy. **Switch default** makes the copy you are running the real default app for that format, and that copy may be a Debug build in `build/DerivedData`. To get the offers back, quit Rokuon and delete the answers:
+
+```sh
+defaults delete se.greycastle.rokuon defaultApp.answeredTypes
+```
+
 ## Workflow
 
 1. Read the part of the [design spec](docs/superpowers/specs/2026-12-08-rokuon-v1-design.md) you are changing, and [docs/architecture.md](docs/architecture.md) if you add a module or wire features together.
