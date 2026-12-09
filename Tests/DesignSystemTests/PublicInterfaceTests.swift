@@ -15,4 +15,15 @@ struct PublicInterfaceTests {
     @Test func theIdleRecordButtonKindIsPartOfTheInterface() {
         _ = CircleIconButton(systemImage: "circle.fill", label: "Record", kind: .recordingOutline) {}
     }
+
+    @Test func aChoiceNoticeCanBeBuiltFromOutsideTheModule() {
+        _ = ChoiceNotice(
+            title: "Open MP3 files in Rokuon by default?",
+            message: "Completely optional: Rokuon works the same either way. macOS may ask you to confirm.",
+            primaryTitle: "Switch default",
+            secondaryTitle: "Leave as is",
+            onPrimary: {},
+            onSecondary: {},
+        )
+    }
 }
