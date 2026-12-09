@@ -46,8 +46,9 @@ struct AppModelDefaultAppTests {
     @Test func filesOfSeveralFormatsBringAnOfferEachInTheOrderTheyOpened() async throws {
         let harness = try AppHarness()
         defer { harness.tearDown() }
-        let wav = try harness.makeFiles(["a"])
-        let flac = try ToneFile.make(.flac16, duration: 1, named: "b", in: harness.files.url)
+        // b.wav opens before a.flac, so the order the files open in and the order of their names disagree.
+        let wav = try harness.makeFiles(["b"])
+        let flac = try ToneFile.make(.flac16, duration: 1, named: "a", in: harness.files.url)
         let delegate = AppDelegate()
         delegate.attach(harness.model)
 
