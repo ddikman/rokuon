@@ -96,8 +96,9 @@ public final class DefaultAppOffers {
 
     /// Keeps the answer, takes the offer that shows away, and asks macOS to make this copy of Rokuon the default app for
     /// its format. macOS may ask the person to confirm, and the request goes on until they have, which may be never;
-    /// the next offer does not wait for it. The person sees nothing afterwards, and a failure goes to the log. Does
-    /// nothing when no offer shows.
+    /// the next offer does not wait for it. The person sees nothing afterwards. The log says when the request returned,
+    /// which does not prove that macOS made the change, and when it failed; a request that is still waiting says
+    /// nothing. Does nothing when no offer shows.
     public func switchDefault() {
         guard let offer = current else { return }
         answer(offer)
@@ -105,6 +106,7 @@ public final class DefaultAppOffers {
         let request = Task { [registry] in
             do {
                 try await registry.makeDefault(for: type)
+                logger.info("Default app request returned for \(type.identifier, privacy: .public)")
             } catch {
                 logger.error(
                     "Couldn't make Rokuon the default app for \(type.identifier, privacy: .public): \(error.logSummary, privacy: .public)"
