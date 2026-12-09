@@ -12,11 +12,13 @@ enum AppScenes {
         [
             scene("app-empty", .empty),
             scene("app-playing", .playing),
+            scene("app-default-app-offer", .defaultAppOffer),
             scene("app-recording", .recording),
             scene("app-converting", .converting),
             scene("app-microphone-denied", .microphoneDenied),
             // The smallest the window can be: 360 by 480 points.
             scene("app-playing-min", .playing, size: CGSize(width: 360, height: 480)),
+            scene("app-default-app-offer-min", .defaultAppOffer, size: CGSize(width: 360, height: 480)),
         ]
     }
 

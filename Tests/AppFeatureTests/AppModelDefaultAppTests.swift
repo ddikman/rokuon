@@ -6,7 +6,8 @@ import Testing
 @testable import AppFeature
 
 /// The offer to make Rokuon the default app for a format comes with the files Finder opens, and with nothing else.
-/// Every model here sits over the harness's fake registry, so nothing in these tests reaches macOS.
+/// Every model here sits over a fake registry, the harness's or the preview's own, so nothing in these tests reaches
+/// macOS.
 @Suite(.timeLimit(.minutes(1)))
 struct AppModelDefaultAppTests {
     // MARK: Files Finder opens
@@ -118,5 +119,14 @@ struct AppModelDefaultAppTests {
         #expect(harness.library.tracks.isEmpty, "a list changed while quitting would not be written")
         #expect(harness.player.status == .idle)
         #expect(harness.model.defaultAppOffers.current == nil)
+    }
+
+    // MARK: The window in review
+
+    @Test func theOfferPreviewShowsTheOfferForThePlayingFormat() {
+        let model = AppModel.preview(.defaultAppOffer)
+
+        #expect(model.defaultAppOffers.current?.formatName == "MP3")
+        #expect(model.nowPlayingID != nil)
     }
 }

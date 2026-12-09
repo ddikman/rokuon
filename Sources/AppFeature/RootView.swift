@@ -4,6 +4,8 @@ import LibraryFeature
 import SwiftUI
 
 /// The window's content, top to bottom as in spec 4.3: the header, the playlist, the conversion strip and the footer.
+/// The offer to make Rokuon the default app for a format (spec 3.6) is a card between the playlist and the conversion
+/// strip, there only while an offer is current.
 ///
 /// It reads `AppModel` and calls it, and decides nothing itself. A file dropped anywhere on the window is added to the
 /// list, Space on the list plays and pauses, and the window asks the model to load the saved list when it appears.
@@ -33,6 +35,16 @@ public struct RootView: View {
                 InlineNotice(message, actionTitle: "Dismiss") {
                     model.library.dismissStatus()
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.Spacing.l)
+                .padding(.vertical, Theme.Spacing.s)
+            }
+            if let offer = model.defaultAppOffers.current {
+                DefaultAppOfferNotice(
+                    offer: offer,
+                    onSwitch: { model.defaultAppOffers.switchDefault() },
+                    onLeave: { model.defaultAppOffers.leaveAsIs() },
+                )
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.Spacing.l)
                 .padding(.vertical, Theme.Spacing.s)
