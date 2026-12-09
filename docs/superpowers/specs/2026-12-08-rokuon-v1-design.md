@@ -162,6 +162,30 @@ homepage (near-black, lime accent, rounded white pixel blocks, Poppins).
 - Every interactive control has a VoiceOver label; everything is reachable from the keyboard;
   animations respect Reduce Motion.
 
+### 3.6 Offering to be the default app
+
+Added 2026-12-09. The reasons and the approaches are in
+[2026-12-09-default-app-offer-design.md](2026-12-09-default-app-offer-design.md).
+
+- When Finder hands Rokuon files (Open With, a double-click, a drop on the Dock icon), Rokuon looks at
+  the formats of the ones that opened. Files added by dragging onto the window, **File ▸ Open…** or the
+  **+** button never bring an offer.
+- A format is offered when macOS declares its type, the type conforms to `public.audio` **[call]**,
+  Rokuon is not already its default app (judged by bundle identifier **[call]**), and it has not been
+  answered before.
+- The offer is a card under the list, above the footer. Title: "Open MP3 files in Rokuon by default?",
+  naming the format by the opened file's extension in capitals. Body: "Completely optional: Rokuon
+  works the same either way. macOS may ask you to confirm." Buttons: **Switch default** (primary) and
+  **Leave as is** (secondary).
+- One offer shows at a time, in the order the files opened; the next appears when the current one is
+  answered.
+- Either answer is remembered for that format, which is never offered again. An offer still showing
+  when the app quits is made again the next time Finder opens that format.
+- **Switch default** asks macOS to make Rokuon the default app for that format, and macOS may ask the
+  person to confirm (from macOS 26.4 it does, for each format). Rokuon shows nothing afterwards; a
+  failure is logged.
+- The offer never blocks: the file plays and everything else works while it shows.
+
 ## 4. Visual design
 
 Reference: the Greycastle homepage (colours sampled from David's screenshots).
@@ -332,6 +356,10 @@ sample rates (3.3); a conversion uses a sample rate and bit rate the format can 
 more than two channels for M4A, Apple Lossless and FLAC, and reads every output back (3.4);
 a model's initialiser has no live default, and a `live()` factory supplies the real engine
 (5.3); a second damaged list is kept beside the first, as `library.corrupt 2.json` (3.1).
+
+Added with the default app offer (3.6): only a declared type that conforms to `public.audio` is offered,
+any copy of Rokuon counts as Rokuon, the requests to macOS are not chained, and the card does not
+animate.
 
 ## 8. Later
 
