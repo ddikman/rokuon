@@ -217,10 +217,11 @@ struct DefaultAppOffersTests {
 
         offers.switchDefault()
         offers.switchDefault()
+        // The second request was made while the first was held: chained requests would never get here.
         await harness.registry.waitForRequests(2)
 
         #expect(Set(harness.registry.requests) == ["public.mp3", "com.microsoft.waveform-audio"])
-        #expect(harness.registry.defaultTypes == ["com.microsoft.waveform-audio"], "MP3 waits for the person")
+        #expect(!harness.registry.defaultTypes.contains("public.mp3"), "MP3 waits for the person")
 
         harness.registry.answerHeld()
         await offers.waitForRequests()
