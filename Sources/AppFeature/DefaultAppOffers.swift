@@ -53,6 +53,16 @@ public final class DefaultAppOffers {
         answered = Set(defaults?.stringArray(forKey: Key.answeredTypes) ?? [])
     }
 
+    /// The offers over macOS and the person's own preferences. Switching the default changes the person's real
+    /// settings, so nothing in a test or a preview calls this: only `AppModel.live()` does.
+    public static func live() -> DefaultAppOffers {
+        let registry = WorkspaceDefaultAppRegistry(
+            appURL: Bundle.main.bundleURL,
+            bundleIdentifier: Bundle.main.bundleIdentifier,
+        )
+        return DefaultAppOffers(registry: registry, defaults: .standard)
+    }
+
     /// A model that holds `offers` and changes nothing outside itself, for previews: its registry is a fake and it keeps
     /// no preferences, so answering an offer leaves nothing behind.
     public static func preview(_ offers: [DefaultAppOffer]) -> DefaultAppOffers {

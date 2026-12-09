@@ -11,7 +11,8 @@ private let logger = Logger.rokuon("AppFeature")
 
 /// The one place the four features meet. It owns their models and holds every rule that crosses them: a track that ends
 /// starts the next playable one, recording pauses playback and keeps it from starting, a removed row that was playing
-/// stops, a finished recording joins the list, and quitting saves what is under way.
+/// stops, a finished recording joins the list, the files Finder opens play and bring the offer to be the default app,
+/// and quitting saves what is under way.
 ///
 /// The features never see each other. They report through closures set in `init`, and the views call this model, never
 /// a feature, for anything that touches more than one of them.
@@ -21,6 +22,9 @@ public final class AppModel {
     public let player: PlayerModel
     public let recorder: RecorderModel
     public let converter: ConverterModel
+    /// The offers to make Rokuon the default app for a format. The files Finder opens bring them
+    /// (`openFromFinder(_:)`), and the window shows the one that is current.
+    public let defaultAppOffers: DefaultAppOffers
 
     /// The row that is loaded in the player, playing or paused; `nil` whenever the player has no file loaded.
     ///
@@ -45,18 +49,23 @@ public final class AppModel {
     /// Each piece waits for the one before it, so rows are added in the order they were asked for.
     @ObservationIgnored private var pendingWork: Task<Void, Never>?
 
-    /// - Parameter reveal: What Show in Finder does with the files. A test passes a closure that writes them down.
+    /// - Parameters:
+    ///   - defaultAppOffers: The offers to make Rokuon the default app for a format. There is no default, so that a test
+    ///     or a preview cannot get the real ones, which change the person's settings, by leaving it out.
+    ///   - reveal: What Show in Finder does with the files. A test passes a closure that writes them down.
     public init(
         library: LibraryStore,
         player: PlayerModel,
         recorder: RecorderModel,
         converter: ConverterModel,
+        defaultAppOffers: DefaultAppOffers,
         reveal: @escaping @MainActor ([URL]) -> Void = FinderReveal.reveal,
     ) {
         self.library = library
         self.player = player
         self.recorder = recorder
         self.converter = converter
+        self.defaultAppOffers = defaultAppOffers
         revealInFinder = reveal
 
         // These closures live as long as the features' models do, and the features are owned by this one: they must not
@@ -74,7 +83,8 @@ public final class AppModel {
 
     /// The model over the real engines and the real folders, or the folders named by `ROKUON_DATA_DIR`.
     ///
-    /// Nothing in a test or a preview calls this: recording on it uses the microphone, and its list is the person's own.
+    /// Nothing in a test or a preview calls this: recording on it uses the microphone, its list is the person's own,
+    /// and the offers to make Rokuon the default app change the person's real settings.
     public static func live() -> AppModel {
         let library: LibraryStore
         let recorder: RecorderModel
@@ -97,7 +107,13 @@ public final class AppModel {
                 fallbackDirectory: { try RokuonDirectories.ensureDirectory(converted) },
             )
         }
-        return AppModel(library: library, player: PlayerModel.live(), recorder: recorder, converter: converter)
+        return AppModel(
+            library: library,
+            player: PlayerModel.live(),
+            recorder: recorder,
+            converter: converter,
+            defaultAppOffers: DefaultAppOffers.live(),
+        )
     }
 
     /// The list in `~/Library/Application Support/Rokuon`. If that folder cannot be made the app still works, with a list
@@ -207,8 +223,9 @@ public final class AppModel {
         await add(urls, playFirst: playFirst)
     }
 
-    /// `open(_:playFirst:)` for callers that cannot wait: the window's drop, the Open panel and the delegate. The work is
-    /// kept, so that quitting waits for it.
+    /// `open(_:playFirst:)` for callers that cannot wait: the window's drop and the Open panel, which File ▸ Open… and
+    /// the + button show. The work is kept, so that quitting waits for it. Files added this way bring no offer to make
+    /// Rokuon the default app: only `openFromFinder(_:)` does.
     func openInBackground(_ urls: [URL], playFirst: Bool) {
         guard !isTerminating else { return }
         enqueue { [self] in
@@ -216,12 +233,29 @@ public final class AppModel {
         }
     }
 
+    /// Adds the files Finder handed to the app, plays the first of them that could be opened, and hands the files that
+    /// opened to `defaultAppOffers`, which may offer to make Rokuon the default app for their formats (spec 3.6).
+    /// Finder hands files over by three routes, Open With, a double-click and a drop on the Dock icon, and
+    /// `AppDelegate` passes them all here once the model exists. A file that cannot be opened brings no offer; one the
+    /// list held already does. The work is kept, so that quitting waits for it.
+    func openFromFinder(_ urls: [URL]) {
+        guard !isTerminating else { return }
+        enqueue { [self] in
+            let touched = await add(urls, playFirst: true)
+            await defaultAppOffers.consider(touched.map(\.url))
+        }
+    }
+
     /// The first row a batch touched is the first file opened, whether that is a new row or one that was listed already.
-    private func add(_ urls: [URL], playFirst: Bool) async {
-        guard !urls.isEmpty else { return }
+    /// Returns every row the batch touched, in the order the files were named: the files that opened.
+    @discardableResult
+    private func add(_ urls: [URL], playFirst: Bool) async -> [Track] {
+        guard !urls.isEmpty else { return [] }
         let result = await library.add(urls)
-        guard playFirst, let first = result.touched.first else { return }
-        play(first)
+        if playFirst, let first = result.touched.first {
+            play(first)
+        }
+        return result.touched
     }
 
     /// Takes the rows off the list, and stops playback if one of them is loaded. The files are not touched.
@@ -305,8 +339,9 @@ public final class AppModel {
 
     // MARK: Work the model starts itself
 
-    /// Returns once everything started by `openInBackground` and by a finished recording has been added to the list.
-    /// Tests use it for the one case no public call covers: a recording that was interrupted.
+    /// Returns once everything started by `openInBackground`, by `openFromFinder` and by a finished recording has been
+    /// added to the list, and the offers for the files Finder opened have been made. Tests use it for the one case no
+    /// public call covers: a recording that was interrupted.
     func waitForPendingWork() async {
         var last: Task<Void, Never>?
         while let task = pendingWork, task != last {

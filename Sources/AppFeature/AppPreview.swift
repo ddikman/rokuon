@@ -20,7 +20,8 @@ public extension AppModel {
     }
 
     /// A model in `state`, made of the features' own preview models. It has no engine behind it that does anything: it
-    /// opens no file, makes no sound, uses no microphone, writes nothing, and shows nothing in Finder.
+    /// opens no file, makes no sound, uses no microphone, writes nothing, shows nothing in Finder, and changes no
+    /// default app.
     ///
     /// The player and the list do not share a file here, so the row that plays is named by hand. Nothing in a preview
     /// moves: a track is held paused, because a playing row's marker moves and a picture of something that moves is never
@@ -35,6 +36,7 @@ public extension AppModel {
             player: previewPlayer(for: state),
             recorder: previewRecorder(for: state),
             converter: previewConverter(for: state),
+            defaultAppOffers: .preview([]),
             reveal: { _ in },
         )
         if model.player.currentURL != nil, library.tracks.indices.contains(Self.previewPlayingRow) {

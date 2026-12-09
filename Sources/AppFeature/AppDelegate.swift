@@ -22,18 +22,20 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
     }
 
-    /// Gives the delegate the model, and passes it the files that arrived before it. They play, like any file Finder
-    /// opens.
+    /// Gives the delegate the model, and passes it the files that arrived before it. They are handled like any file
+    /// Finder opens: `AppModel.openFromFinder(_:)` adds them, plays the first, and brings the offer to make Rokuon the
+    /// default app for their formats.
     func attach(_ model: AppModel) {
         self.model = model
         let urls = pendingOpens.drain()
         if !urls.isEmpty {
-            model.openInBackground(urls, playFirst: true)
+            model.openFromFinder(urls)
         }
     }
 
-    /// Finder's Open With, and a drop on the Dock icon. On a cold launch this comes before the window, and so the model,
-    /// exists, so the files wait.
+    /// Finder's Open With, a double-click, and a drop on the Dock icon. On a cold launch this comes before the window,
+    /// and so the model, exists, so the files wait. Once there is a model they go to `AppModel.openFromFinder(_:)`,
+    /// which adds them, plays the first, and brings the offer to make Rokuon the default app for their formats.
     public func application(_ application: NSApplication, open urls: [URL]) {
         // Nothing that is added once the app is quitting would be written.
         guard terminationTask == nil else { return }
@@ -41,7 +43,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             pendingOpens.add(urls)
             return
         }
-        model.openInBackground(urls, playFirst: true)
+        model.openFromFinder(urls)
     }
 
     /// Closing the window quits, and a recording that is running is saved first, as it is when quitting any other way.
