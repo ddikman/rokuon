@@ -151,5 +151,7 @@ struct AppModelDefaultAppTests {
 
         #expect(model.defaultAppOffers.current?.formatName == "MP3")
         #expect(model.nowPlayingID != nil)
+        let playing = model.library.tracks.first { $0.id == model.nowPlayingID }
+        #expect(playing?.url.pathExtension.lowercased() == "mp3", "the offer is for the format of the playing row")
     }
 }
