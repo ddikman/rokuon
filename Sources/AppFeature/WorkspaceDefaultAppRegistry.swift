@@ -32,14 +32,20 @@ nonisolated struct WorkspaceDefaultAppRegistry: DefaultAppRegistry {
     /// `@concurrent`.
     @concurrent
     private static func opensByDefault(_ type: UTType, bundleIdentifier: String?) async -> Bool {
-        // Without an identifier of our own, two apps that have none would count as the same one.
-        guard
-            let bundleIdentifier,
-            let defaultApp = NSWorkspace.shared.urlForApplication(toOpen: type),
-            let defaultIdentifier = Bundle(url: defaultApp)?.bundleIdentifier
-        else {
+        guard let defaultApp = NSWorkspace.shared.urlForApplication(toOpen: type) else {
             return false
         }
-        return defaultIdentifier == bundleIdentifier
+        let defaultIdentifier = Bundle(url: defaultApp)?.bundleIdentifier
+        return isRokuon(defaultAppIdentifier: defaultIdentifier, rokuonIdentifier: bundleIdentifier)
+    }
+
+    // MARK: Deciding
+
+    /// Whether the app that opens a format is Rokuon, any copy of it: apps are told apart by bundle identifier, not by
+    /// where they are. Without an identifier on either side there is no match, because two apps that have none would
+    /// otherwise count as the same one.
+    static func isRokuon(defaultAppIdentifier: String?, rokuonIdentifier: String?) -> Bool {
+        guard let defaultAppIdentifier, let rokuonIdentifier else { return false }
+        return defaultAppIdentifier == rokuonIdentifier
     }
 }
