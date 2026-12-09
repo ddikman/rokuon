@@ -45,6 +45,8 @@ public struct RootView: View {
                     onSwitch: { model.defaultAppOffers.switchDefault() },
                     onLeave: { model.defaultAppOffers.leaveAsIs() },
                 )
+                // A new view per offer, so keyboard focus never carries over from an answered offer to the next one.
+                .id(offer.id)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Theme.Spacing.l)
                 .padding(.vertical, Theme.Spacing.s)
