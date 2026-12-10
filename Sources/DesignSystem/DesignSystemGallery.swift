@@ -498,6 +498,14 @@ private struct InlineNoticeSection: View {
                     "Rokuon needs microphone access to record.",
                     actionTitle: "Open System Settings",
                 ) {}
+                ChoiceNotice(
+                    title: "Open MP3 files in Rokuon by default?",
+                    message: "Completely optional: Rokuon works the same either way. macOS may ask you to confirm.",
+                    primaryTitle: "Switch default",
+                    secondaryTitle: "Leave as is",
+                    onPrimary: {},
+                    onSecondary: {},
+                )
             }
         }
     }

@@ -21,9 +21,10 @@ final class RevealLog {
 /// An `AppModel` over a fake at every seam, with the engines and folders a test drives it through.
 ///
 /// Library files are tone files in a temporary folder of the test's own, and recordings go to another. The recorder's
-/// preferences live in a suite named by a path inside a third, so nothing is written to `~/Library/Preferences`. The
-/// engines are fakes, so nothing here opens the microphone or makes a sound. `tearDown` removes the suite and the
-/// folders: `defer { harness.tearDown() }`.
+/// preferences, and the answers to the default app offers, live in a suite named by a path inside a third, so nothing
+/// is written to `~/Library/Preferences`. The engines and the default app registry are fakes, so nothing here opens the
+/// microphone, makes a sound or changes which app opens a format. `tearDown` removes the suite and the folders:
+/// `defer { harness.tearDown() }`.
 final class AppHarness {
     let files: TemporaryDirectory
     let recordings: TemporaryDirectory
@@ -33,6 +34,7 @@ final class AppHarness {
     let ticker = ManualTicker()
     let capture = FakeRecordingEngine()
     let conversion = FakeConversionEngine()
+    let defaultApps = FakeDefaultAppRegistry()
     let revealed = RevealLog()
     let model: AppModel
 
@@ -74,6 +76,7 @@ final class AppHarness {
             player: PlayerModel(engine: playback, ticker: ticker, loadInfo: { _ in nil }),
             recorder: recorder,
             converter: ConverterModel(engine: conversion, fallbackDirectory: { recordingsFolder }),
+            defaultAppOffers: DefaultAppOffers(registry: defaultApps, defaults: defaults),
             reveal: { log.record($0) },
         )
     }

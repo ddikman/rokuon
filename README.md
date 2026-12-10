@@ -12,6 +12,7 @@ Rokuon (録音, Japanese for "recording") is a small, free, open-source app for 
 **Play**
 
 - Add files or folders by dragging them onto the window, with the **+** button, with File > Open (⌘O), or from Finder with Open With or a drop on the Dock icon. The list is kept between launches.
+- The first time Finder opens a format in Rokuon, a card offers to make Rokuon the default app for that format. It is optional: **Leave as is** keeps your current app, and Rokuon does not ask about that format again. On macOS 26.4 and later, macOS asks you to confirm the switch.
 - Play and pause with Space, and change track with ⌘→ and ⌘←. When a track ends, the next one starts.
 - Drag rows to reorder them, or drag them to Finder and other apps as files. Delete removes the selected rows from the list.
 
